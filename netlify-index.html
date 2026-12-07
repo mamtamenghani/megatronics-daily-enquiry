@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#1a4fa0"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Megatronics"/>
+<!-- SheetJS for CSV/Excel export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Supabase JS client (CDN, no bundler needed) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<title>Megatronics</title>
+<style>
+/* ══ RESET & BASE ══════════════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font:14px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+:root{
+  --bg:#f4f6fa;--card:#fff;--tx:#1b2430;--mu:#667085;--bd:#dfe4ec;
+  --pr:#1f6feb;--ok:#14883c;--wa:#25a244;--wn:#e8590c;--hd:#eef2f8;
+  --pri:#1a4fa0;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0f141b;--card:#18202b;--tx:#e6ebf2;--mu:#98a2b3;--bd:#2c3745;--hd:#1f2935
+}}
+
+/* ══ NAV ═══════════════════════════════════════════════════════════════ */
+nav{display:flex;align-items:center;gap:10px;background:var(--card);border-bottom:1px solid var(--bd);
+    padding:8px 12px;position:sticky;top:0;z-index:100}
+nav b{white-space:nowrap;font-size:15px}
+.hb{border:1px solid var(--bd);background:none;color:var(--tx);font-size:22px;line-height:1;
+    padding:6px 10px;border-radius:8px;cursor:pointer}
+.here{margin-left:auto;background:var(--pr);color:#fff;padding:5px 12px;border-radius:99px;
+      font-size:13px;font-weight:600}
+.dr{position:absolute;left:8px;top:56px;background:var(--card);border:1px solid var(--bd);
+    border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);min-width:230px;padding:6px;
+    display:flex;flex-direction:column;z-index:200}
+.dr button{border:0;background:none;color:var(--tx);text-align:left;padding:10px 12px;
+           border-radius:8px;cursor:pointer;font:inherit;font-size:13px}
+.dr button:hover{background:var(--hd)}
+.dr button.on{background:var(--pr);color:#fff}
+
+/* ══ PAGES ═════════════════════════════════════════════════════════════ */
+.page{display:none;max-width:100%;margin:16px auto;padding:0 16px}
+.page.active{display:block}
+
+/* ══ CARD ══════════════════════════════════════════════════════════════ */
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:14px}
+.sec-title{background:var(--hd);padding:9px 14px;font-size:12px;font-weight:700;
+           display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--tx)}
+.sec-body{padding:12px 14px}
+
+/* ══ FORM ══════════════════════════════════════════════════════════════ */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+@media(max-width:540px){.fg{grid-template-columns:1fr}}
+.fw{grid-column:1/-1}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:12px;color:var(--mu);margin-bottom:2px}
+.f label .req{color:#d92d20;margin-left:2px}
+.f input,.f select,.f textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);
+  border-radius:6px;padding:6px 8px;width:100%;outline:none;transition:border .15s}
+.f input:focus,.f select:focus,.f textarea:focus{border-color:var(--pr)}
+.f textarea{resize:vertical;min-height:56px}
+
+/* ══ BUTTONS ═══════════════════════════════════════════════════════════ */
+.btn{padding:8px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;border:0;
+     display:inline-flex;align-items:center;gap:5px;text-decoration:none;transition:opacity .15s}
+.btn:active{opacity:.8}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-p{background:var(--pr);color:#fff}
+.btn-g{background:var(--ok);color:#fff}
+.btn-a{background:var(--wn);color:#fff}
+.btn-r{background:#d92d20;color:#fff}
+.btn-o{background:var(--hd);color:var(--tx);border:1px solid var(--bd)}
+.btn-wa{background:var(--wa);color:#fff}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn-p:hover,.btn-g:hover,.btn-a:hover,.btn-r:hover,.btn-wa:hover{opacity:.86}
+.btn-o:hover{background:var(--bd)}
+
+/* ══ TABLE ═════════════════════════════════════════════════════════════ */
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:400px}
+thead th{background:var(--hd);padding:8px 10px;text-align:left;font-size:12px;
+         color:var(--mu);font-weight:600;white-space:nowrap;border-bottom:1px solid var(--bd)}
+tbody tr{border-bottom:1px solid var(--bd)}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--hd)}
+tbody td{padding:8px 10px;vertical-align:top;font-size:13px}
+
+/* ══ BADGE ═════════════════════════════════════════════════════════════ */
+.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.b-enq{background:#dbeafe;color:#1d4ed8}
+.b-quot{background:#fef3c7;color:#92400e}
+.b-sent{background:#d1fae5;color:#065f46}
+.b-ord{background:#ede9fe;color:#5b21b6}
+.b-lost{background:#fee2e2;color:#991b1b}
+.b-high{color:#d92d20}
+.b-med{color:var(--wn)}
+.b-low{color:var(--ok)}
+
+/* ══ ACTIONS BAR ════════════════════════════════════════════════════════ */
+.acts{display:flex;gap:8px;justify-content:flex-end;padding:12px 14px;
+      border-top:1px solid var(--bd);flex-wrap:wrap}
+
+/* ══ TOAST ══════════════════════════════════════════════════════════════ */
+#toast{position:fixed;top:14px;right:14px;max-width:320px;padding:11px 15px;border-radius:10px;
+  font-size:13px;font-weight:600;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.18);z-index:9999;
+  opacity:0;transform:translateY(-10px);transition:opacity .3s,transform .3s;pointer-events:none}
+#toast.show{opacity:1;transform:translateY(0)}
+#toast.ok{background:var(--ok)}
+#toast.err{background:#d92d20}
+#toast.warn{background:var(--wn)}
+
+/* ══ MODAL ══════════════════════════════════════════════════════════════ */
+.mbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:8000;
+     align-items:center;justify-content:center}
+.mbg.open{display:flex}
+.modal{background:var(--card);border-radius:12px;padding:18px;max-width:680px;width:95%;
+       box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:92vh;overflow-y:auto}
+.modal h2{font-size:15px;margin:0 0 14px}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.modal-hdr h2{margin:0}
+.close-btn{background:var(--hd);border:1px solid var(--bd);color:var(--tx);width:28px;height:28px;
+           border-radius:50%;cursor:pointer;font-size:16px;line-height:28px;text-align:center;
+           padding:0;display:flex;align-items:center;justify-content:center}
+
+/* ══ ENQUIRY MODAL LAYOUT ═══════════════════════════════════════════════ */
+#enq-modal{z-index:9000}
+#enq-modal .enq-panel,
+#edit-enq-modal .enq-panel{
+  background:var(--card);border-radius:14px;width:98%;max-width:720px;
+  height:96vh;max-height:96vh;overflow:hidden;
+  box-shadow:0 24px 80px rgba(0,0,0,.35);
+  display:flex;flex-direction:column;transition:max-width .25s ease
+}
+#enq-modal .enq-header,
+#edit-enq-modal .enq-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 14px;background:var(--pri);color:#fff;
+  border-radius:14px 14px 0 0;flex-shrink:0
+}
+#enq-modal .enq-header h2,
+#edit-enq-modal .enq-header h2{margin:0;font-size:14px;font-weight:700;color:#fff}
+.enq-close{background:rgba(255,255,255,.2);border:none;color:#fff;width:27px;height:27px;
+  border-radius:50%;cursor:pointer;font-size:15px;line-height:27px;text-align:center;
+  padding:0;transition:background .2s;flex-shrink:0}
+.enq-close:hover{background:rgba(255,255,255,.35)}
+#enq-modal .enq-body{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:row}
+#edit-enq-modal .enq-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding-bottom:8px}
+#enq-modal .enq-left{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+#enq-modal .enq-sections{flex:1;min-height:0;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+#enq-modal .sec-title,#edit-enq-modal .sec-title{font-size:11px;padding:4px 12px;letter-spacing:.4px;
+  background:var(--hd);font-weight:700;color:var(--tx);display:flex;align-items:center}
+#enq-modal .sec-body,#edit-enq-modal .sec-body{padding:6px 12px 5px}
+#enq-modal .fg,#edit-enq-modal .fg{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}
+#enq-modal .fg .fw,#edit-enq-modal .fg .fw{grid-column:1/-1}
+#enq-modal .f,#edit-enq-modal .f{display:flex;flex-direction:column;min-width:0}
+#enq-modal .f label,#edit-enq-modal .f label{font-size:10.5px;margin-bottom:1px;color:var(--mu);font-weight:600}
+#enq-modal .f input,#enq-modal .f select,
+#edit-enq-modal .f input,#edit-enq-modal .f select{
+  padding:4px 7px;font-size:12px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+#enq-modal .f textarea,#edit-enq-modal .f textarea{
+  padding:4px 7px;font-size:11px;border-radius:6px;border:1px solid var(--bd);
+  background:var(--bg);color:var(--tx);resize:none;height:34px}
+#enq-modal .sec-b-wrap,#edit-enq-modal .sec-b-wrap{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#enq-modal .sec-b-wrap .sec-body,#edit-enq-modal .sec-b-wrap .sec-body{flex:1;min-height:0;overflow-y:auto;padding:5px 10px 4px}
+#enq-modal .tw,#edit-enq-modal .tw{border-radius:7px}
+#enq-modal .tw table th,#enq-modal .tw table td,
+#edit-enq-modal .tw table th,#edit-enq-modal .tw table td{padding:4px 5px;font-size:11.5px}
+#enq-modal .tw table input,#edit-enq-modal .tw table input{
+  padding:2px 4px;font-size:11.5px;font:inherit;color:var(--tx);background:var(--card);
+  border:1px solid var(--bd);border-radius:4px;width:100%}
+#enq-modal .acts{padding:6px 12px 8px;flex-shrink:0;display:flex;gap:8px;
+  justify-content:flex-end;border-top:1px solid var(--bd);background:var(--card)}
+#edit-enq-modal .acts{padding:10px 12px 12px;display:flex;gap:8px;justify-content:flex-end;
+  border-top:1px solid var(--bd);background:var(--card);position:sticky;bottom:0}
+@media(max-width:480px){
+  #enq-modal .enq-panel,#edit-enq-modal .enq-panel{width:100%;max-width:100%;height:100vh;max-height:100vh;border-radius:0}
+  #enq-modal .fg,#edit-enq-modal .fg{grid-template-columns:1fr}
+}
+
+/* ══ DASHBOARD STAT GRID ════════════════════════════════════════════════ */
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding:12px}
+.sc{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;
+    cursor:pointer;position:relative;transition:box-shadow .15s}
+.sc:hover{box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.sn{font-size:26px;font-weight:800;line-height:1.1}
+.sl{font-size:12px;color:var(--mu);margin-top:4px}
+.ss{font-size:11px;color:var(--mu);margin-top:2px}
+
+/* ══ DATE FILTER BAR ════════════════════════════════════════════════════ */
+.df-bar{display:flex;gap:6px;padding:10px 12px;flex-wrap:wrap;align-items:center}
+.df-btn{padding:4px 14px;border-radius:99px;border:1px solid var(--bd);background:var(--card);
+        font:inherit;font-size:12px;cursor:pointer;color:var(--tx)}
+.df-btn.active{background:var(--pr);color:#fff;border-color:var(--pr)}
+
+/* ══ SEARCH BAR ═════════════════════════════════════════════════════════ */
+.search-bar{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap;align-items:center}
+.search-bar input{flex:1;min-width:160px;padding:6px 10px;border:1px solid var(--bd);border-radius:7px;
+                  font:inherit;font-size:13px;color:var(--tx);background:var(--card)}
+
+/* ══ SPIN ═══════════════════════════════════════════════════════════════ */
+.spin{width:13px;height:13px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;
+      border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ══ REALTIME INDICATOR ═════════════════════════════════════════════════ */
+.rt-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;
+        animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+</style>
+</head>
+<body>
+<datalist id="product-datalist"></datalist>
+<div id="toast"></div>
+
+<!-- ═══ NAV ═══════════════════════════════════════════════════════════ -->
+<nav id="main-nav">
+  <button class="hb" onclick="toggleMenu()" aria-label="Menu">☰</button>
+  <b>MEGATRONICS</b>
+  <button class="btn btn-p btn-sm" onclick="openEnqModal()"
+    style="margin-left:8px;font-size:12px;padding:5px 12px">+ New Enquiry</button>
+  <span class="here" id="nav-current">Dashboard</span>
+</nav>
+
+<div class="dr" id="nav-drawer" style="display:none">
+  <button onclick="go('dashboard')"    id="nb-dashboard">📊 Dashboard</button>
+  <button onclick="go('enquirylist')"  id="nb-enquirylist">📋 Enquiry List</button>
+  <button onclick="go('regular')"      id="nb-regular">📦 Regular Orders</button>
+  <button onclick="go('package')"      id="nb-package">🎁 Package Orders</button>
+  <button onclick="go('accounts')"     id="nb-accounts">💰 Accounts</button>
+  <button onclick="go('sales')"        id="nb-sales">📈 Sales Data</button>
+  <button onclick="exportCSV()"
+    style="background:#276749;color:#fff;border-radius:8px;font-weight:700;margin-top:4px">
+    ⬇ Export CSV / Excel</button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     PAGE: DASHBOARD
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="page active" id="pg-dashboard">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+    <h2 style="margin:0;font-size:16px">Dashboard</h2>
+    <span style="font-size:12px;color:var(--mu)">
+      <span class="rt-dot"></span> Live
+    </span>
+    <button class="btn btn-o btn-sm" style="margin-left:auto" onclick="loadDashboard()">↻ Refresh</button>
+  </div>
+  <!-- Date filter -->
+  <div class="card">
+    <div class="df-bar">
+      <button class="df-btn active" onclick="setDashFilter('all',this)">All Time</button>
+      <button class="df-btn" onclick="setDashFilter('today',this)">Today</button>
+      <button class="df-btn" onclick="setDashFilter('week',this)">This Week</button>
+      <button class="df-btn" onclick="setDashFilter('month',this)">This Month</button>
+      <button class="df-btn" onclick="setDashFilter('lastmonth',this)">Last Month</button>
+    </div>
+  </div>
+  <!-- Stat cards -->
+  <div class="sg" id="dash-cards">
+    <div class="sc"><div class="sn" id="d-total">—</div><div class="sl">Total Enquiries</div></div>
+    <div class="sc"><div class="sn" id="d-today">—</div><div class="sl">Today</div></div>
+    <div class="sc"><div class="sn" id="d-ordered">—</div><div class="sl">Ordered</div></div>
+    <div class="sc"><div class="sn" id="d-delivered">—</div><div class="sl">Delivered</div></div>
+    <div class="sc"><div class="sn" id="d-lost">—</div><div class="sl">Lost</div></div>
+    <div class="sc"><div class="sn" id="d-quotsent">—</div><div class="sl">Quotation Sent</div></div>
+  </div>
+  <!-- Staff breakdown -->
+  <div class="card">
+    <div class="sec-title">By Staff Member</div>
+    <div class="sec-body" id="dash-staff" style="font-size:13px;color:var(--mu)">Loading…</div>
+  </div>
+  <!-- Platform breakdown -->
+  <div class="card">
+    <div class="sec-title">By Sales Platform</div>
+    <div class="sec-body" id="dash-platform" style="font-size:13px;color:var(--mu)">Loading…</div>
+  </div>
+  <!-- Priority breakdown -->
+  <div class="card">
+    <div class="sec-title">By Lead Priority</div>
+    <div class="sec-body" id="dash-priority" style="font-size:13px;color:var(--mu)">Loading…</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     PAGE: ENQUIRY LIST
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="pg-enquirylist">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+    <h2 style="margin:0;font-size:16px">Enquiry List</h2>
+    <button class="btn btn-o btn-sm" style="margin-left:auto" onclick="loadEnquiryList()">↻ Refresh</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="card">
+    <div class="df-bar" style="flex-wrap:wrap;gap:6px">
+      <select id="enq-filter-status" onchange="renderEnquiryList()"
+        style="padding:5px 10px;border:1px solid var(--bd);border-radius:7px;font:inherit;font-size:12px;
+               color:var(--tx);background:var(--card)">
+        <option value="">All Status</option>
+        <option>Enquiry</option>
+        <option>Quotation Sent</option>
+        <option>Ordered</option>
+        <option>Delivered</option>
+        <option>Lost</option>
+      </select>
+      <select id="enq-filter-staff" onchange="renderEnquiryList()"
+        style="padding:5px 10px;border:1px solid var(--bd);border-radius:7px;font:inherit;font-size:12px;
+               color:var(--tx);background:var(--card)">
+        <option value="">All Staff</option>
+      </select>
+      <select id="enq-filter-priority" onchange="renderEnquiryList()"
+        style="padding:5px 10px;border:1px solid var(--bd);border-radius:7px;font:inherit;font-size:12px;
+               color:var(--tx);background:var(--card)">
+        <option value="">All Priority</option>
+        <option>High</option><option>Medium</option><option>Low</option>
+      </select>
+      <input type="text" id="enq-search" placeholder="🔍 Search name / phone / product…"
+        oninput="renderEnquiryList()"
+        style="padding:5px 10px;border:1px solid var(--bd);border-radius:7px;font:inherit;font-size:12px;
+               color:var(--tx);background:var(--card);min-width:200px;flex:1">
+    </div>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead>
+        <tr>
+          <th>Enq No.</th><th>Date</th><th>Customer</th><th>Phone</th>
+          <th>Place</th><th>Platform</th><th>Staff</th><th>Priority</th>
+          <th>Products</th><th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="enq-tbl-body">
+        <tr><td colspan="11" style="color:var(--mu);padding:24px;text-align:center">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     PAGE: SALES DATA
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="pg-sales">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+    <h2 style="margin:0;font-size:16px">Sales Data (Delivered)</h2>
+    <button class="btn btn-o btn-sm" style="margin-left:auto" onclick="loadEnquiryList()">↻ Refresh</button>
+  </div>
+  <div class="tw">
+    <table>
+      <thead>
+        <tr>
+          <th>Enq No.</th><th>Date</th><th>Customer</th><th>Phone</th>
+          <th>Products</th><th>Amount</th><th>Staff</th>
+        </tr>
+      </thead>
+      <tbody id="sales-tbl-body">
+        <tr><td colspan="7" style="color:var(--mu);padding:24px;text-align:center">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     PLACEHOLDER PAGES (Regular Orders / Package Orders / Accounts)
+     These are managed in the existing GAS app — link out to it.
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="pg-regular">
+  <div class="card"><div class="sec-body" style="text-align:center;padding:32px;color:var(--mu)">
+    <div style="font-size:40px;margin-bottom:12px">📦</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:8px">Regular Orders</div>
+    <div style="font-size:13px;margin-bottom:16px">
+      Order management is handled in your existing Google Apps Script app.<br>
+      Enquiries created here sync to your Google Sheet automatically.
+    </div>
+  </div></div>
+</div>
+<div class="page" id="pg-package">
+  <div class="card"><div class="sec-body" style="text-align:center;padding:32px;color:var(--mu)">
+    <div style="font-size:40px;margin-bottom:12px">🎁</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:8px">Package Orders</div>
+    <div style="font-size:13px">Order management is handled in your existing Google Apps Script app.</div>
+  </div></div>
+</div>
+<div class="page" id="pg-accounts">
+  <div class="card"><div class="sec-body" style="text-align:center;padding:32px;color:var(--mu)">
+    <div style="font-size:40px;margin-bottom:12px">💰</div>
+    <div style="font-size:15px;font-weight:700;margin-bottom:8px">Accounts</div>
+    <div style="font-size:13px">Accounts are managed in your existing Google Apps Script app.</div>
+  </div></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MODAL: NEW ENQUIRY
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="mbg" id="enq-modal" style="z-index:9000">
+  <div class="enq-panel">
+    <!-- Header -->
+    <div class="enq-header">
+      <h2>📋 New Enquiry</h2>
+      <button class="enq-close" onclick="closeEnqModal()">✕</button>
+    </div>
+    <div class="enq-body">
+      <div class="enq-left">
+        <div class="enq-sections">
+
+          <!-- SECTION A: Customer -->
+          <div>
+            <div class="sec-title">A. Customer Details</div>
+            <div class="sec-body">
+              <div class="fg">
+                <div class="f">
+                  <label>Customer Name <span class="req">*</span></label>
+                  <input id="enq-name" type="text" placeholder="Full Name" autocomplete="off"
+                    oninput="onPhoneOrNameInput()" />
+                </div>
+                <div class="f">
+                  <label>Phone Number <span class="req">*</span></label>
+                  <input id="enq-phone" type="tel" placeholder="10-digit mobile" maxlength="15"
+                    oninput="onPhoneInput(this.value)" />
+                </div>
+                <div class="f">
+                  <label>Place <span class="req">*</span></label>
+                  <input id="enq-place" type="text" placeholder="City / Area" />
+                </div>
+                <div class="f">
+                  <label>Sales Platform <span class="req">*</span></label>
+                  <select id="enq-platform">
+                    <option value="">Select…</option>
+                  </select>
+                </div>
+                <div class="f">
+                  <label>Staff Attended <span class="req">*</span></label>
+                  <select id="enq-staff">
+                    <option value="">Select…</option>
+                  </select>
+                </div>
+                <div class="f">
+                  <label>Lead Priority</label>
+                  <select id="enq-priority">
+                    <option value="">Select…</option>
+                    <option>High</option><option>Medium</option><option>Low</option>
+                  </select>
+                </div>
+                <div class="f fw">
+                  <label>Additional Notes</label>
+                  <textarea id="enq-notes" placeholder="Any extra info…"></textarea>
+                </div>
+                <div class="f">
+                  <label>Added By</label>
+                  <select id="enq-addedby">
+                    <option value="">Select…</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION B: Products -->
+          <div class="sec-b-wrap">
+            <div class="sec-title" style="justify-content:space-between">
+              <span>B. Products / Items</span>
+              <button class="btn btn-o btn-sm" onclick="addEnqItem()" style="font-size:11px;padding:2px 8px">+ Add Row</button>
+            </div>
+            <div class="sec-body">
+              <div class="tw">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:28px">Sl</th>
+                      <th>Product Name</th>
+                      <th style="width:52px">Qty</th>
+                      <th style="width:90px">Amount (₹)</th>
+                      <th>Item Notes</th>
+                      <th style="width:28px"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="enq-items-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION C: Status -->
+          <div>
+            <div class="sec-title">C. Initial Status</div>
+            <div class="sec-body">
+              <div class="f" style="max-width:220px">
+                <label>Status</label>
+                <select id="enq-status">
+                  <option>Enquiry</option>
+                  <option>Quotation Sent</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /enq-sections -->
+        <!-- Action bar -->
+        <div class="acts">
+          <button class="btn btn-o" onclick="closeEnqModal()">Cancel</button>
+          <button class="btn btn-p" id="enq-submit-btn" onclick="submitEnquiry()">
+            <span id="enq-submit-spin" class="spin" style="display:none"></span>
+            💾 Save Enquiry
+          </button>
+        </div>
+      </div><!-- /enq-left -->
+    </div><!-- /enq-body -->
+  </div><!-- /enq-panel -->
+</div><!-- /enq-modal -->
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MODAL: EDIT ENQUIRY
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="mbg" id="edit-enq-modal" style="z-index:9000">
+  <div class="enq-panel">
+    <div class="enq-header">
+      <h2 id="edit-enq-label">Edit Enquiry</h2>
+      <button class="enq-close" onclick="closeEditEnqModal()">✕</button>
+    </div>
+    <div class="enq-body">
+      <div>
+        <div class="sec-title">Customer Details</div>
+        <div class="sec-body">
+          <div class="fg">
+            <div class="f"><label>Customer Name <span class="req">*</span></label>
+              <input id="eeq-name" type="text"/></div>
+            <div class="f"><label>Phone Number <span class="req">*</span></label>
+              <input id="eeq-phone" type="tel"/></div>
+            <div class="f"><label>Place</label><input id="eeq-place" type="text"/></div>
+            <div class="f"><label>Platform</label>
+              <select id="eeq-platform"><option value="">Select…</option></select></div>
+            <div class="f"><label>Staff</label>
+              <select id="eeq-staff"><option value="">Select…</option></select></div>
+            <div class="f"><label>Priority</label>
+              <select id="eeq-priority">
+                <option value="">Select…</option>
+                <option>High</option><option>Medium</option><option>Low</option>
+              </select></div>
+            <div class="f fw"><label>Notes</label>
+              <textarea id="eeq-notes"></textarea></div>
+            <div class="f"><label>Added By</label>
+              <select id="eeq-addedby"><option value="">Select…</option></select></div>
+            <div class="f"><label>Status</label>
+              <select id="eeq-status">
+                <option>Enquiry</option><option>Quotation Sent</option>
+                <option>Ordered</option><option>Delivered</option><option>Lost</option>
+              </select></div>
+          </div>
+        </div>
+        <div class="sec-title" style="justify-content:space-between">
+          <span>Products / Items</span>
+          <button class="btn btn-o btn-sm" onclick="addEditEnqItem()" style="font-size:11px;padding:2px 8px">+ Add Row</button>
+        </div>
+        <div class="sec-body">
+          <div class="tw">
+            <table>
+              <thead>
+                <tr><th>Sl</th><th>Product</th><th>Qty</th><th>Amount (₹)</th><th>Notes</th><th></th></tr>
+              </thead>
+              <tbody id="edit-enq-items-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="acts">
+        <button class="btn btn-o" onclick="closeEditEnqModal()">Cancel</button>
+        <button class="btn btn-p" id="edit-enq-save-btn" onclick="saveEditEnquiry()">
+          <span id="edit-enq-spin" class="spin" style="display:none"></span>
+          💾 Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MODAL: STATUS UPDATE CONFIRM
+═══════════════════════════════════════════════════════════════════════ -->
+<div class="mbg" id="status-modal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-hdr">
+      <h2>Update Status</h2>
+      <button class="close-btn" onclick="closeStatusModal()">✕</button>
+    </div>
+    <p id="status-modal-txt" style="font-size:13px;color:var(--mu);margin:0 0 16px"></p>
+    <select id="status-modal-select"
+      style="width:100%;padding:8px;border:1px solid var(--bd);border-radius:7px;font:inherit;font-size:13px;
+             color:var(--tx);background:var(--card);margin-bottom:16px">
+      <option>Enquiry</option>
+      <option>Quotation Sent</option>
+      <option>Ordered</option>
+      <option>Delivered</option>
+      <option>Lost</option>
+    </select>
+    <div class="acts" style="padding:0;border:none">
+      <button class="btn btn-o" onclick="closeStatusModal()">Cancel</button>
+      <button class="btn btn-p" id="status-modal-save" onclick="confirmStatusUpdate()">Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     SCRIPT
+═══════════════════════════════════════════════════════════════════════ -->
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  ★ CONFIGURATION — replace these two values before deploying
+// ════════════════════════════════════════════════════════════════════
+var SUPABASE_URL       = 'https://zpzdtmfkqrqyppatzspy.supabase.co';
+var SUPABASE_ANON_KEY  = 'sb_publishable_KfrHnj_l5mGm2WOhGTEOvg_EXowADx9';
+var APPS_SCRIPT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzRhdVxN0SpKs2mpwjy-k-jYoY_b8zmcVq-wYp_-_r2d58A47xTAvsbhxRQsc5hgAqE/exec';
+var WEBHOOK_SECRET     = '';  // Optional: set same value in SyncReceiver.gs
+
+// ════════════════════════════════════════════════════════════════════
+//  SUPABASE INIT
+// ════════════════════════════════════════════════════════════════════
+var _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ════════════════════════════════════════════════════════════════════
+//  APP STATE
+// ════════════════════════════════════════════════════════════════════
+var _curPage      = 'dashboard';
+var _enqData      = [];        // full enquiry list from Supabase
+var _dashFilter   = 'all';     // current dashboard date filter
+var _editEnqId    = null;      // UUID of enquiry being edited
+var _editEnqNo    = null;      // enq_no of enquiry being edited
+var _statusTarget = null;      // { id, enqNo } for status modal
+var _enqRowCount  = 0;         // item rows in new enquiry modal
+var _editEnqRowCount = 0;
+
+// Dropdown lists (loaded on init)
+var _lists = {
+  staff: ['Santosh','Arif','Dinesh Sir','Subiya','Sheetal','Jahir','Other'],
+  platform: ['Walk-in','Phone','Reference','Old Customer','WhatsApp'],
+  priority: ['High','Medium','Low'],
+  addedBy: ['Sanjana','Santosh','Arif','Dinesh Sir','Other']
+};
+
+// ENQ number counter — starts at MIN_ENQ_NO from Code.gs
+var MIN_ENQ_NO = 2167;
+
+// ════════════════════════════════════════════════════════════════════
+//  TOAST
+// ════════════════════════════════════════════════════════════════════
+var _toastTimer;
+function toast(msg, type) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + (type || 'ok');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function() { el.className = ''; }, 3200);
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  NAV / ROUTING
+// ════════════════════════════════════════════════════════════════════
+function go(page) {
+  _curPage = page;
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  var pg = document.getElementById('pg-' + page);
+  if (pg) pg.classList.add('active');
+  document.querySelectorAll('.dr button').forEach(function(b) { b.classList.remove('on'); });
+  var nb = document.getElementById('nb-' + page);
+  if (nb) nb.classList.add('on');
+  var labels = {
+    dashboard:'Dashboard', enquirylist:'Enquiry List',
+    regular:'Regular Orders', package:'Package Orders',
+    accounts:'Accounts', sales:'Sales Data'
+  };
+  document.getElementById('nav-current').textContent = labels[page] || page;
+  hideMenu();
+  if (page === 'dashboard')   loadDashboard();
+  if (page === 'enquirylist') renderEnquiryList();
+  if (page === 'sales')       renderSalesData();
+}
+
+function toggleMenu() {
+  var d = document.getElementById('nav-drawer');
+  d.style.display = d.style.display === 'none' ? 'flex' : 'none';
+}
+function hideMenu() { document.getElementById('nav-drawer').style.display = 'none'; }
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#nav-drawer') && !e.target.closest('.hb')) hideMenu();
+});
+
+// ════════════════════════════════════════════════════════════════════
+//  SUPABASE: GENERATE ENQ NUMBER
+//  Mirrors nextEnqNo_() logic from Code.gs — reads max from Supabase
+// ════════════════════════════════════════════════════════════════════
+async function generateEnqNo() {
+  var { data, error } = await _sb
+    .from('daily_enquiries')
+    .select('enq_no')
+    .order('created_at', { ascending: false })
+    .limit(500);
+
+  var max = MIN_ENQ_NO - 1;
+  if (data && data.length) {
+    data.forEach(function(r) {
+      var m = String(r.enq_no || '').match(/(\d+)\s*$/);
+      if (m) { var n = parseInt(m[1]); if (n > max) max = n; }
+    });
+  }
+  return 'ENQ' + String(max + 1).padStart(4, '0');
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  DATE HELPERS
+// ════════════════════════════════════════════════════════════════════
+function nowIST() {
+  return new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',
+    day:'2-digit', month:'2-digit', year:'numeric',
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false })
+    .replace(',', '');
+}
+function todayIST() {
+  return new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',
+    day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function todayYMD() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+}
+function fmtDate(d) {
+  if (!d) return '';
+  var dt = new Date(d + 'T00:00:00');
+  return dt.toLocaleDateString('en-IN', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function startOfDay(daysAgo) {
+  var d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+function startOfMonth(monthsAgo) {
+  var d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - monthsAgo);
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+function endOfLastMonth() {
+  var d = new Date();
+  d.setDate(0); // last day of previous month
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  LOAD & CACHE ALL ENQUIRY DATA
+// ════════════════════════════════════════════════════════════════════
+async function loadAllData() {
+  var { data, error } = await _sb
+    .from('daily_enquiries')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) { toast('⚠ Data load error: ' + error.message, 'err'); return; }
+
+  // Group by enq_no (each enquiry can have multiple item rows)
+  var map = {}, order = [];
+  (data || []).forEach(function(r) {
+    if (!map[r.enq_no]) {
+      map[r.enq_no] = {
+        id: r.id, enq_no: r.enq_no, date: r.date, created_at: r.created_at,
+        customer_name: r.customer_name, phone_number: r.phone_number,
+        place: r.place, sales_platform: r.sales_platform,
+        staff_attended: r.staff_attended, lead_priority: r.lead_priority,
+        additional_notes: r.additional_notes, added_by: r.added_by,
+        status: r.status, wa_sent: r.wa_sent,
+        items: []
+      };
+      order.push(r.enq_no);
+    }
+    // Update status from latest row (they all share the same status)
+    map[r.enq_no].status = r.status;
+    if (r.product_name) {
+      map[r.enq_no].items.push({
+        id: r.id, sl: r.sl_no, productName: r.product_name,
+        qty: r.qty, amount: r.amount, itemNotes: r.item_notes
+      });
+    }
+  });
+
+  _enqData = order.map(function(k) { return map[k]; });
+  renderEnquiryList();
+  loadDashboard();
+  renderSalesData();
+
+  // Populate staff filter dropdown
+  var staffSet = {};
+  _enqData.forEach(function(e) { if(e.staff_attended) staffSet[e.staff_attended] = 1; });
+  var staffSel = document.getElementById('enq-filter-staff');
+  staffSel.innerHTML = '<option value="">All Staff</option>';
+  Object.keys(staffSet).sort().forEach(function(s) {
+    staffSel.innerHTML += '<option>' + s + '</option>';
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  REALTIME SUBSCRIPTION — instant live updates
+// ════════════════════════════════════════════════════════════════════
+function setupRealtime() {
+  _sb.channel('enquiries-changes')
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'daily_enquiries'
+    }, function(payload) {
+      // Reload data on any insert or update — fast since Supabase serves it
+      loadAllData();
+    })
+    .subscribe();
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════════════════════════════
+function setDashFilter(filter, btn) {
+  _dashFilter = filter;
+  document.querySelectorAll('.df-btn').forEach(function(b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  loadDashboard();
+}
+
+function loadDashboard() {
+  var rows = filterByDate(_enqData, _dashFilter);
+
+  // Unique enquiries only (by enq_no)
+  var total     = rows.length;
+  var todayRows = filterByDate(_enqData, 'today').length;
+
+  var byStatus = {};
+  rows.forEach(function(e) { byStatus[e.status] = (byStatus[e.status] || 0) + 1; });
+
+  setText('d-total',     total);
+  setText('d-today',     todayRows);
+  setText('d-ordered',   byStatus['Ordered']         || 0);
+  setText('d-delivered', byStatus['Delivered']        || 0);
+  setText('d-lost',      byStatus['Lost']             || 0);
+  setText('d-quotsent',  byStatus['Quotation Sent']   || 0);
+
+  // Staff breakdown
+  var byStaff = {};
+  rows.forEach(function(e) {
+    var s = e.staff_attended || 'Unknown';
+    byStaff[s] = (byStaff[s] || 0) + 1;
+  });
+  var staffHtml = Object.keys(byStaff).sort(function(a,b){return byStaff[b]-byStaff[a];})
+    .map(function(s) {
+      return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bd)">' +
+        '<span>' + esc(s) + '</span><strong>' + byStaff[s] + '</strong></div>';
+    }).join('') || '<div style="color:var(--mu)">No data</div>';
+  document.getElementById('dash-staff').innerHTML = staffHtml;
+
+  // Platform breakdown
+  var byPlat = {};
+  rows.forEach(function(e) {
+    var p = e.sales_platform || 'Unknown';
+    byPlat[p] = (byPlat[p] || 0) + 1;
+  });
+  var platHtml = Object.keys(byPlat).sort(function(a,b){return byPlat[b]-byPlat[a];})
+    .map(function(p) {
+      return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bd)">' +
+        '<span>' + esc(p) + '</span><strong>' + byPlat[p] + '</strong></div>';
+    }).join('') || '<div style="color:var(--mu)">No data</div>';
+  document.getElementById('dash-platform').innerHTML = platHtml;
+
+  // Priority breakdown
+  var byPrio = {};
+  rows.forEach(function(e) {
+    var p = e.lead_priority || 'Not Set';
+    byPrio[p] = (byPrio[p] || 0) + 1;
+  });
+  var prioColors = { High:'#d92d20', Medium:var_wn(), Low:var_ok() };
+  var prioHtml = ['High','Medium','Low','Not Set'].map(function(p) {
+    if (!byPrio[p]) return '';
+    return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bd)">' +
+      '<span style="color:' + (prioColors[p] || 'inherit') + ';font-weight:600">' + p + '</span>' +
+      '<strong>' + byPrio[p] + '</strong></div>';
+  }).join('') || '<div style="color:var(--mu)">No data</div>';
+  document.getElementById('dash-priority').innerHTML = prioHtml;
+}
+
+function var_wn() { return '#e8590c'; }
+function var_ok() { return '#14883c'; }
+
+function filterByDate(rows, filter) {
+  if (filter === 'all') return rows;
+  var today = todayYMD();
+  var from, to;
+  if (filter === 'today') { from = today; to = today; }
+  else if (filter === 'week') { from = startOfDay(6); to = today; }
+  else if (filter === 'month') { from = startOfMonth(0); to = today; }
+  else if (filter === 'lastmonth') { from = startOfMonth(1); to = endOfLastMonth(); }
+  else return rows;
+  return rows.filter(function(e) { return e.date >= from && e.date <= to; });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  ENQUIRY LIST RENDER
+// ════════════════════════════════════════════════════════════════════
+function loadEnquiryList() { loadAllData(); }
+
+function renderEnquiryList() {
+  var search   = (document.getElementById('enq-search').value || '').toLowerCase();
+  var stFilter = document.getElementById('enq-filter-status').value;
+  var sfFilter = document.getElementById('enq-filter-staff').value;
+  var prFilter = document.getElementById('enq-filter-priority').value;
+
+  var rows = _enqData.filter(function(e) {
+    if (stFilter && e.status !== stFilter) return false;
+    if (sfFilter && e.staff_attended !== sfFilter) return false;
+    if (prFilter && e.lead_priority !== prFilter) return false;
+    if (search) {
+      var hay = (e.customer_name + ' ' + e.phone_number + ' ' + e.enq_no + ' ' +
+                 e.place + ' ' + (e.items || []).map(function(i){ return i.productName; }).join(' ')).toLowerCase();
+      if (hay.indexOf(search) === -1) return false;
+    }
+    return true;
+  });
+
+  var tb = document.getElementById('enq-tbl-body');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="11" style="color:var(--mu);padding:24px;text-align:center">No enquiries found</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = rows.map(function(e) {
+    var products = (e.items || []).map(function(i) { return esc(i.productName) + (i.qty ? ' x' + i.qty : ''); }).join('<br>');
+    var stBadge = statusBadge(e.status);
+    var prioBadge = e.lead_priority
+      ? '<span class="b-' + e.lead_priority.toLowerCase() + '" style="font-size:11px;font-weight:700">' + esc(e.lead_priority) + '</span>'
+      : '';
+    return '<tr>' +
+      '<td style="font-weight:700;white-space:nowrap;color:var(--pr)">' + esc(e.enq_no) + '</td>' +
+      '<td style="white-space:nowrap">' + fmtDate(e.date) + '</td>' +
+      '<td><strong>' + esc(e.customer_name) + '</strong></td>' +
+      '<td style="white-space:nowrap">' + esc(e.phone_number) + '</td>' +
+      '<td>' + esc(e.place) + '</td>' +
+      '<td style="font-size:12px">' + esc(e.sales_platform) + '</td>' +
+      '<td style="font-size:12px">' + esc(e.staff_attended) + '</td>' +
+      '<td>' + prioBadge + '</td>' +
+      '<td style="font-size:12px">' + (products || '—') + '</td>' +
+      '<td>' + stBadge + '</td>' +
+      '<td style="white-space:nowrap">' +
+        '<button class="btn btn-o btn-sm" onclick="openEditEnq(\'' + esc(e.enq_no) + '\')" style="margin-right:4px">✏ Edit</button>' +
+        '<button class="btn btn-o btn-sm" onclick="openStatusModal(\'' + esc(e.enq_no) + '\')" style="font-size:11px">⚡ Status</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function statusBadge(s) {
+  var cls = { 'Enquiry':'b-enq','Quotation Sent':'b-quot','Ordered':'b-ord',
+              'Delivered':'b-sent','Lost':'b-lost','Collected':'b-sent' };
+  return '<span class="badge ' + (cls[s] || '') + '">' + esc(s || '—') + '</span>';
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  SALES DATA RENDER
+// ════════════════════════════════════════════════════════════════════
+function renderSalesData() {
+  var rows = _enqData.filter(function(e) { return e.status === 'Delivered' || e.status === 'Collected'; });
+  var tb = document.getElementById('sales-tbl-body');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="7" style="color:var(--mu);padding:24px;text-align:center">No delivered orders yet</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map(function(e) {
+    var totalAmt = (e.items||[]).reduce(function(s,i){return s+(parseFloat(i.amount)||0);}, 0);
+    var products = (e.items||[]).map(function(i){return esc(i.productName)+(i.qty?' x'+i.qty:'');}).join(', ');
+    return '<tr>' +
+      '<td style="font-weight:700;color:var(--pr)">' + esc(e.enq_no) + '</td>' +
+      '<td style="white-space:nowrap">' + fmtDate(e.date) + '</td>' +
+      '<td><strong>' + esc(e.customer_name) + '</strong></td>' +
+      '<td>' + esc(e.phone_number) + '</td>' +
+      '<td style="font-size:12px">' + (products || '—') + '</td>' +
+      '<td style="font-weight:700;color:var(--ok)">' + (totalAmt > 0 ? '₹' + totalAmt.toLocaleString('en-IN') : '—') + '</td>' +
+      '<td>' + esc(e.staff_attended) + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  NEW ENQUIRY MODAL
+// ════════════════════════════════════════════════════════════════════
+function openEnqModal() {
+  // Reset form
+  ['enq-name','enq-phone','enq-place','enq-notes'].forEach(function(id) {
+    document.getElementById(id).value = '';
+  });
+  ['enq-platform','enq-staff','enq-priority','enq-addedby','enq-status'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.options.length > 0) el.selectedIndex = 0;
+  });
+  document.getElementById('enq-items-body').innerHTML = '';
+  _enqRowCount = 0;
+  addEnqItem(); // start with one blank row
+
+  document.getElementById('enq-modal').classList.add('open');
+  document.getElementById('enq-submit-btn').disabled = false;
+  setTimeout(function() { document.getElementById('enq-name').focus(); }, 100);
+}
+
+function closeEnqModal() { document.getElementById('enq-modal').classList.remove('open'); }
+
+function addEnqItem() {
+  _enqRowCount++;
+  var n = _enqRowCount;
+  var row = document.createElement('tr');
+  row.id = 'enq-item-row-' + n;
+  row.innerHTML =
+    '<td style="text-align:center;font-size:12px;color:var(--mu)">' + n + '</td>' +
+    '<td><input list="product-datalist" placeholder="Product name" id="epn-' + n + '" style="min-width:120px"/></td>' +
+    '<td><input type="number" min="0" value="1" id="eqt-' + n + '" style="width:52px;text-align:center"/></td>' +
+    '<td><input type="number" min="0" step="0.01" placeholder="0" id="eam-' + n + '" style="width:88px;text-align:right"/></td>' +
+    '<td><input placeholder="Notes" id="ent-' + n + '"/></td>' +
+    '<td><button onclick="removeEnqRow(' + n + ')" style="background:none;border:none;color:#d92d20;cursor:pointer;font-size:16px;padding:0">✕</button></td>';
+  document.getElementById('enq-items-body').appendChild(row);
+}
+
+function removeEnqRow(n) {
+  var row = document.getElementById('enq-item-row-' + n);
+  if (row) row.remove();
+}
+
+// ── Phone input: lookup returning customer ──────────────────────────
+function onPhoneInput(val) {
+  var digits = val.replace(/\D/g, '');
+  if (digits.length >= 10) {
+    var match = _enqData.find(function(e) {
+      return e.phone_number.replace(/\D/g,'').endsWith(digits.slice(-10));
+    });
+    if (match) {
+      var nameEl = document.getElementById('enq-name');
+      if (!nameEl.value.trim()) nameEl.value = match.customer_name;
+      toast('↩ Returning customer: ' + match.customer_name, 'warn');
+    }
+  }
+}
+function onPhoneOrNameInput() { /* hook for future use */ }
+
+// ════════════════════════════════════════════════════════════════════
+//  SUBMIT NEW ENQUIRY — OPTIMISTIC UI + SUPABASE + GAS BACKGROUND SYNC
+// ════════════════════════════════════════════════════════════════════
+async function submitEnquiry() {
+  var name    = document.getElementById('enq-name').value.trim();
+  var phone   = document.getElementById('enq-phone').value.trim();
+  var place   = document.getElementById('enq-place').value.trim();
+  var platform = document.getElementById('enq-platform').value;
+  var staff   = document.getElementById('enq-staff').value;
+  var priority = document.getElementById('enq-priority').value;
+  var notes   = document.getElementById('enq-notes').value.trim();
+  var addedBy = document.getElementById('enq-addedby').value;
+  var status  = document.getElementById('enq-status').value;
+
+  // Validation — matches saveEnquiry() in Code.gs
+  if (!name)     { toast('❌ Customer Name is required', 'err'); return; }
+  if (!phone)    { toast('❌ Phone Number is required', 'err'); return; }
+  if (!place)    { toast('❌ Place is required', 'err'); return; }
+  if (!platform) { toast('❌ Sales Platform is required', 'err'); return; }
+  if (!staff)    { toast('❌ Staff Attended is required', 'err'); return; }
+
+  // Collect item rows
+  var items = [];
+  for (var i = 1; i <= _enqRowCount; i++) {
+    var pnEl = document.getElementById('epn-' + i);
+    if (!pnEl) continue;
+    var pn = pnEl.value.trim();
+    if (!pn) continue;
+    items.push({
+      sl: items.length + 1,
+      productName: pn,
+      qty: parseInt(document.getElementById('eqt-' + i).value) || 0,
+      amount: parseFloat(document.getElementById('eam-' + i).value) || 0,
+      itemNotes: document.getElementById('ent-' + i).value.trim()
+    });
+  }
+
+  // Show spinner
+  var btn = document.getElementById('enq-submit-btn');
+  var spin = document.getElementById('enq-submit-spin');
+  btn.disabled = true;
+  spin.style.display = 'inline-block';
+
+  try {
+    // ── 1. Generate ENQ number ──────────────────────────────────────
+    var enqNo = await generateEnqNo();
+    var today = todayYMD();
+    var tsNow = nowIST();
+
+    // ── 2. OPTIMISTIC UI — add to local state immediately ──────────
+    var optimisticEntry = {
+      id: 'pending-' + Date.now(),
+      enq_no: enqNo, date: today,
+      customer_name: name, phone_number: phone,
+      place: place, sales_platform: platform,
+      staff_attended: staff, lead_priority: priority,
+      additional_notes: notes, added_by: addedBy,
+      status: status, wa_sent: '', created_at: new Date().toISOString(),
+      items: items
+    };
+    _enqData.unshift(optimisticEntry);
+    renderEnquiryList();
+    loadDashboard();
+    closeEnqModal();
+    toast('✅ Enquiry ' + enqNo + ' saved!', 'ok');
+
+    // ── 3. SAVE TO SUPABASE — one row per item ──────────────────────
+    var rowsToInsert = (items.length > 0 ? items : [{ sl:1, productName:'', qty:0, amount:0, itemNotes:'' }])
+      .map(function(it) {
+        return {
+          enq_no: enqNo, date: today,
+          timestamp_ist: tsNow,
+          customer_name: name, phone_number: phone,
+          place: place, sales_platform: platform,
+          staff_attended: staff, lead_priority: priority,
+          additional_notes: notes, added_by: addedBy,
+          sl_no: it.sl, product_name: it.productName,
+          qty: it.qty, amount: it.amount, item_notes: it.itemNotes,
+          status: status, wa_sent: '', sheet_synced: false
+        };
+      });
+
+    var { data: inserted, error: insErr } = await _sb
+      .from('daily_enquiries')
+      .insert(rowsToInsert)
+      .select();
+
+    if (insErr) {
+      // Remove optimistic entry and show error
+      _enqData = _enqData.filter(function(e) { return e.id !== optimisticEntry.id; });
+      renderEnquiryList();
+      toast('❌ Supabase save failed: ' + insErr.message, 'err');
+      return;
+    }
+
+    // Replace optimistic entry with real data
+    _enqData = _enqData.filter(function(e) { return e.id !== optimisticEntry.id; });
+    // Real data will arrive via Realtime subscription
+
+    // ── 4. BACKGROUND SYNC TO GOOGLE SHEET ─────────────────────────
+    // fire-and-forget — user never waits for this
+    syncToSheet_({
+      action: 'new_enquiry',
+      secret: WEBHOOK_SECRET,
+      enqNo: enqNo, date: tsNow.split(' ')[0],
+      timestamp: tsNow, customerName: name,
+      phoneNumber: phone, place: place,
+      salesPlatform: platform, staffAttended: staff,
+      leadPriority: priority, additionalNotes: notes,
+      addedBy: addedBy, items: items
+    });
+
+    // Update product autocomplete
+    items.forEach(function(it) {
+      if (it.productName) addToDatalist(it.productName);
+    });
+
+  } catch(err) {
+    toast('❌ Error: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    spin.style.display = 'none';
+  }
+}
+
+// ── Silent background POST to Google Apps Script webhook ───────────
+function syncToSheet_(payload) {
+  if (!APPS_SCRIPT_WEBHOOK_URL || APPS_SCRIPT_WEBHOOK_URL.indexOf('YOUR_DEPLOYMENT') !== -1) return;
+  try {
+    fetch(APPS_SCRIPT_WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',   // GAS doesn't send CORS headers — no-cors avoids browser error
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).catch(function() { /* silent — sheet sync is best-effort */ });
+  } catch(e) { /* silent */ }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  STATUS UPDATE MODAL
+// ════════════════════════════════════════════════════════════════════
+function openStatusModal(enqNo) {
+  var enq = _enqData.find(function(e) { return e.enq_no === enqNo; });
+  if (!enq) { toast('Enquiry not found', 'err'); return; }
+  _statusTarget = enq;
+  document.getElementById('status-modal-txt').textContent =
+    'Update status for ' + enq.customer_name + ' (' + enq.enq_no + ')';
+  var sel = document.getElementById('status-modal-select');
+  sel.value = enq.status || 'Enquiry';
+  document.getElementById('status-modal').classList.add('open');
+}
+function closeStatusModal() {
+  document.getElementById('status-modal').classList.remove('open');
+  _statusTarget = null;
+}
+
+async function confirmStatusUpdate() {
+  if (!_statusTarget) return;
+  var newStatus = document.getElementById('status-modal-select').value;
+  var enqNo = _statusTarget.enq_no;
+
+  // Optimistic update
+  _enqData.forEach(function(e) { if (e.enq_no === enqNo) e.status = newStatus; });
+  renderEnquiryList();
+  loadDashboard();
+  closeStatusModal();
+  toast('⚡ Status updated to ' + newStatus, 'ok');
+
+  // Update all rows for this enq_no in Supabase
+  var { error } = await _sb
+    .from('daily_enquiries')
+    .update({ status: newStatus, sheet_synced: false })
+    .eq('enq_no', enqNo);
+
+  if (error) { toast('❌ Supabase update failed: ' + error.message, 'err'); return; }
+
+  // Background sync to Google Sheet
+  syncToSheet_({
+    action: 'update_status',
+    secret: WEBHOOK_SECRET,
+    enqNo: enqNo,
+    newStatus: newStatus,
+    updatedBy: 'App User'
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  EDIT ENQUIRY MODAL
+// ════════════════════════════════════════════════════════════════════
+function openEditEnq(enqNo) {
+  var enq = _enqData.find(function(e) { return e.enq_no === enqNo; });
+  if (!enq) { toast('Enquiry not found', 'err'); return; }
+
+  _editEnqId = enq.id;
+  _editEnqNo = enqNo;
+
+  document.getElementById('edit-enq-label').textContent = 'Edit: ' + enqNo;
+  setVal('eeq-name',     enq.customer_name);
+  setVal('eeq-phone',    enq.phone_number);
+  setVal('eeq-place',    enq.place);
+  setVal('eeq-notes',    enq.additional_notes);
+  setVal('eeq-platform', enq.sales_platform);
+  setVal('eeq-staff',    enq.staff_attended);
+  setVal('eeq-priority', enq.lead_priority);
+  setVal('eeq-addedby',  enq.added_by);
+  setVal('eeq-status',   enq.status);
+
+  var tbody = document.getElementById('edit-enq-items-body');
+  tbody.innerHTML = '';
+  _editEnqRowCount = 0;
+  (enq.items || []).forEach(function(it) {
+    addEditEnqItem(it.productName, it.qty, it.amount, it.itemNotes);
+  });
+  if (!enq.items || !enq.items.length) addEditEnqItem();
+
+  document.getElementById('edit-enq-modal').classList.add('open');
+  document.getElementById('edit-enq-save-btn').disabled = false;
+}
+
+function closeEditEnqModal() { document.getElementById('edit-enq-modal').classList.remove('open'); }
+
+function addEditEnqItem(pn, qty, amt, notes) {
+  _editEnqRowCount++;
+  var n = _editEnqRowCount;
+  var row = document.createElement('tr');
+  row.id = 'eeq-item-row-' + n;
+  row.innerHTML =
+    '<td style="text-align:center;font-size:12px;color:var(--mu)">' + n + '</td>' +
+    '<td><input list="product-datalist" value="' + esc(pn||'') + '" id="eepn-' + n + '" style="min-width:120px"/></td>' +
+    '<td><input type="number" min="0" value="' + (qty||1) + '" id="eeqt-' + n + '" style="width:52px;text-align:center"/></td>' +
+    '<td><input type="number" min="0" step="0.01" value="' + (amt||'') + '" id="eeam-' + n + '" style="width:88px;text-align:right"/></td>' +
+    '<td><input value="' + esc(notes||'') + '" id="eent-' + n + '"/></td>' +
+    '<td><button onclick="removeEditEnqRow(' + n + ')" style="background:none;border:none;color:#d92d20;cursor:pointer;font-size:16px;padding:0">✕</button></td>';
+  document.getElementById('edit-enq-items-body').appendChild(row);
+}
+function removeEditEnqRow(n) {
+  var row = document.getElementById('eeq-item-row-' + n);
+  if (row) row.remove();
+}
+
+async function saveEditEnquiry() {
+  var enqNo = _editEnqNo;
+  if (!enqNo) return;
+
+  var name     = document.getElementById('eeq-name').value.trim();
+  var phone    = document.getElementById('eeq-phone').value.trim();
+  var place    = document.getElementById('eeq-place').value.trim();
+  var platform = document.getElementById('eeq-platform').value;
+  var staff    = document.getElementById('eeq-staff').value;
+  var priority = document.getElementById('eeq-priority').value;
+  var notes    = document.getElementById('eeq-notes').value.trim();
+  var addedBy  = document.getElementById('eeq-addedby').value;
+  var status   = document.getElementById('eeq-status').value;
+
+  if (!name)  { toast('❌ Customer Name required', 'err'); return; }
+  if (!phone) { toast('❌ Phone required', 'err'); return; }
+
+  var items = [];
+  for (var i = 1; i <= _editEnqRowCount; i++) {
+    var pnEl = document.getElementById('eepn-' + i);
+    if (!pnEl) continue;
+    var pn = pnEl.value.trim();
+    if (!pn) continue;
+    items.push({
+      sl: items.length + 1,
+      productName: pn,
+      qty: parseInt(document.getElementById('eeqt-' + i).value) || 0,
+      amount: parseFloat(document.getElementById('eeam-' + i).value) || 0,
+      itemNotes: document.getElementById('eent-' + i).value.trim()
+    });
+  }
+
+  var btn = document.getElementById('edit-enq-save-btn');
+  var spin = document.getElementById('edit-enq-spin');
+  btn.disabled = true;
+  spin.style.display = 'inline-block';
+
+  try {
+    var today = todayYMD();
+    var tsNow = nowIST();
+
+    // Delete existing rows for this enq_no, then re-insert with updated data
+    var { error: delErr } = await _sb
+      .from('daily_enquiries')
+      .delete()
+      .eq('enq_no', enqNo);
+
+    if (delErr) { toast('❌ Update failed: ' + delErr.message, 'err'); return; }
+
+    var saveItems = items.length > 0 ? items : [{ sl:1, productName:'', qty:0, amount:0, itemNotes:'' }];
+    var rowsToInsert = saveItems.map(function(it) {
+      return {
+        enq_no: enqNo, date: today, timestamp_ist: tsNow,
+        customer_name: name, phone_number: phone,
+        place: place, sales_platform: platform,
+        staff_attended: staff, lead_priority: priority,
+        additional_notes: notes, added_by: addedBy,
+        sl_no: it.sl, product_name: it.productName,
+        qty: it.qty, amount: it.amount, item_notes: it.itemNotes,
+        status: status, wa_sent: '', sheet_synced: false
+      };
+    });
+
+    var { error: insErr } = await _sb.from('daily_enquiries').insert(rowsToInsert);
+    if (insErr) { toast('❌ Save failed: ' + insErr.message, 'err'); return; }
+
+    // Update local state
+    var idx = _enqData.findIndex(function(e) { return e.enq_no === enqNo; });
+    if (idx >= 0) {
+      _enqData[idx] = Object.assign(_enqData[idx], {
+        customer_name: name, phone_number: phone, place: place,
+        sales_platform: platform, staff_attended: staff,
+        lead_priority: priority, additional_notes: notes,
+        added_by: addedBy, status: status, items: items
+      });
+    }
+
+    renderEnquiryList();
+    loadDashboard();
+    closeEditEnqModal();
+    toast('✅ ' + enqNo + ' updated successfully', 'ok');
+
+    // Background sync
+    syncToSheet_({
+      action: 'update_status',
+      secret: WEBHOOK_SECRET,
+      enqNo: enqNo, newStatus: status, updatedBy: addedBy || staff || 'App User'
+    });
+
+  } catch(err) {
+    toast('❌ Error: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    spin.style.display = 'none';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  CSV / EXCEL EXPORT  (SheetJS)
+// ════════════════════════════════════════════════════════════════════
+function exportCSV() {
+  if (!_enqData.length) { toast('No data to export', 'warn'); return; }
+
+  // Flatten: one row per item, with enquiry details repeated
+  var rows = [['Enq No.','Date','Customer Name','Phone','Place','Platform','Staff','Priority',
+                'Notes','Sl','Product','Qty','Amount','Item Notes','Status','Added By']];
+  _enqData.forEach(function(e) {
+    var items = e.items && e.items.length ? e.items : [{}];
+    items.forEach(function(it) {
+      rows.push([
+        e.enq_no, fmtDate(e.date), e.customer_name, e.phone_number,
+        e.place, e.sales_platform, e.staff_attended, e.lead_priority,
+        e.additional_notes, it.sl || '', it.productName || '', it.qty || 0,
+        it.amount || 0, it.itemNotes || '', e.status, e.added_by
+      ]);
+    });
+  });
+
+  var ws = XLSX.utils.aoa_to_sheet(rows);
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Enquiries');
+  var filename = 'Megatronics_Enquiries_' + todayYMD() + '.xlsx';
+  XLSX.writeFile(wb, filename);
+  toast('⬇ Exported ' + (_enqData.length) + ' enquiries', 'ok');
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  PRODUCT AUTOCOMPLETE DATALIST
+// ════════════════════════════════════════════════════════════════════
+var _productSet = {};
+function addToDatalist(name) {
+  if (!name || _productSet[name]) return;
+  _productSet[name] = 1;
+  var dl = document.getElementById('product-datalist');
+  var opt = document.createElement('option');
+  opt.value = name;
+  dl.appendChild(opt);
+}
+function buildProductDatalist() {
+  _enqData.forEach(function(e) {
+    (e.items || []).forEach(function(it) { addToDatalist(it.productName); });
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  POPULATE DROPDOWN SELECTS
+// ════════════════════════════════════════════════════════════════════
+function populateSelects() {
+  function fillSelect(id, arr, withBlank) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = (withBlank ? '<option value="">Select…</option>' : '');
+    arr.forEach(function(v) { el.innerHTML += '<option>' + esc(v) + '</option>'; });
+  }
+  var ids_platform = ['enq-platform','eeq-platform'];
+  var ids_staff    = ['enq-staff','eeq-staff'];
+  var ids_addedby  = ['enq-addedby','eeq-addedby'];
+
+  ids_platform.forEach(function(id) { fillSelect(id, _lists.platform, true); });
+  ids_staff.forEach(function(id)    { fillSelect(id, _lists.staff,    true); });
+  ids_addedby.forEach(function(id)  { fillSelect(id, _lists.addedBy,  true); });
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  UTILITY
+// ════════════════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function setText(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; }
+function setVal(id, val)  { var el = document.getElementById(id); if (el) el.value = val || ''; }
+
+// ════════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════════
+(async function init() {
+  populateSelects();
+  await loadAllData();
+  buildProductDatalist();
+  setupRealtime();
+  go('dashboard');
+})();
+</script>
+</body>
+</html>
