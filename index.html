@@ -1337,7 +1337,7 @@ async function submitEnq(sendWA) {
     };
     _enqData.unshift(opt);
     renderEnq();
-    loadDashboard && renderDashboard();
+    if (_curPage === 'dashboard') renderDashboard();
     closeModal('m-enq');
     toast('✅ ' + enqNo + ' saved!', 'ok');
 
