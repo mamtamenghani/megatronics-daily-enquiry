@@ -1177,11 +1177,13 @@ function renderEnq() {
       '<td><button class="btn btn-y btn-sm" onclick="sendFollowUpWA(\'' + esc(e.enq_no) + '\')">📲 Follow Up</button></td>' +
       '<td><button class="btn btn-wa btn-sm" onclick="sendCustWA(\'' + esc(e.enq_no) + '\')">💬 WA</button></td>' +
       '<td>' +
-        '<select class="pur-sel" onchange="changeEnqStatus(\'' + esc(e.enq_no) + '\',this)">' +
-          ['Enquiry','Quotation Sent','Ordered','Lost'].map(function(s) {
-            return '<option' + (e.status===s?' selected':'') + '>' + s + '</option>';
-          }).join('') +
-        '</select>' +
+        (e.status === 'Ordered'
+          ? '<span class="badge b-del" style="font-size:11px;padding:4px 8px">📦 Ordered</span>'
+          : '<select class="pur-sel" onchange="changeEnqStatus(\'' + esc(e.enq_no) + '\',this)">' +
+              ['Enquiry','Quotation Sent','Lost'].map(function(s) {
+                return '<option' + (e.status===s?' selected':'') + '>' + s + '</option>';
+              }).join('') +
+            '</select>') +
       '</td>' +
       '<td style="white-space:nowrap">' +
         (e.status==='Ordered'||e.status==='Quotation Sent'
@@ -1634,6 +1636,13 @@ async function createOrder(type) {
   if (!_orderEnq) return;
   var e = _orderEnq;
   closeModal('m-order-type');
+
+  // DUPLICATE CHECK — if this enquiry already has an order, block it
+  var already = _ordData.find(function(o){ return o.enq_no === e.enq_no; });
+  if (already) {
+    toast('⚠️ Order already exists for ' + e.enq_no + ' (' + already.ord_no + ')', 'err');
+    return;
+  }
 
   // Generate order number
   var prefix = type === 'Regular' ? 'REG-' : 'PKG-';
