@@ -772,7 +772,8 @@ var _quotTarget = null;
 (async function init() {
   populateDropdowns();
   setDefaultReportDates();
-  await Promise.all([loadStockFromGAS(), loadAll()]);
+  await loadStockFromGAS(); // Load stock FIRST so badges show correctly
+  await loadAll();          // Then load enquiries/orders (renderEnq uses _stockMap)
   setupRealtime();
 })();
 
