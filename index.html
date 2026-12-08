@@ -420,7 +420,7 @@ tbody td{padding:7px 8px;vertical-align:middle;font-size:12px}
   <!-- Totals banner -->
   <div style="background:var(--pr);color:#fff;border-radius:10px;padding:10px 14px;
               display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-size:12px">
-    <span>Accounts — All Orders (Active & Delivered)</span>
+    <span>Accounts — Active Orders</span>
     <span>Billed: <strong id="acc-total-billed">₹0</strong></span>
     <span>Received: <strong id="acc-total-rec">₹0</strong></span>
     <span style="color:#fca5a5">Balance: <strong id="acc-total-bal">₹0</strong></span>
@@ -1981,6 +1981,8 @@ async function saveAddOrderItem() {
 function renderAccounts() {
   var search = (document.getElementById('acc-search').value||'').toLowerCase();
   var accs = _accData.filter(function(a){
+    // Exclude Done accounts — they live in Sales Data only
+    if (a.status === 'Done') return false;
     if (!search) return true;
     return (a.customer_name+' '+a.ord_no+' '+a.enq_no).toLowerCase().indexOf(search)>=0;
   });
