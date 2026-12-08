@@ -1647,11 +1647,14 @@ async function createOrder(type) {
   }
   var items = srcItems.map(function(it) {
     var inStore = getStock(it.productName) || 0;
-    var toOrder = Math.max(0, (it.qty||1) - inStore);
+    var qty = it.qty || 1;
+    var toOrder = Math.max(0, qty - inStore);
+    // If stock covers the full quantity, mark as available at store
+    var purchaseStatus = inStore >= qty ? 'Available at Store' : 'To order';
     return {
-      productName: it.productName, qty: it.qty||1,
+      productName: it.productName, qty: qty,
       amount: it.amount||0, inStore:inStore, toOrder:toOrder,
-      purchaseStatus:'To order', stockEta:'', stockAtStore:''
+      purchaseStatus: purchaseStatus, stockEta:'', stockAtStore:''
     };
   });
 
@@ -1939,12 +1942,13 @@ async function saveAddOrderItem() {
   try {
     var inStore = getStock(pn)||0;
     var toOrder = Math.max(0, qty - inStore);
+    var purchaseStatus = inStore >= qty ? 'Available at Store' : 'To order';
     var { error } = await _sb.from('orders').insert({
       ord_no: ordNo, enq_no: o.enq_no, order_type: o.order_type,
       customer_name: o.customer_name, phone_number: o.phone_number,
       product_name: pn, qty: qty, amount: amt,
       in_store: inStore, to_order: toOrder,
-      purchase_status: 'To order', stock_eta: null, stock_at_store: null,
+      purchase_status: purchaseStatus, stock_eta: null, stock_at_store: null,
       delivery_status: o.delivery_status || 'Pending'
     });
     if (error) { toast('❌ '+error.message, 'err'); return; }
@@ -2093,8 +2097,10 @@ function openAccDetail(ordNo) {
   document.getElementById('m-acc-title').textContent = a.customer_name + ' — ' + ordNo;
   document.getElementById('m-acc-body').innerHTML = html;
 
-  // Show/hide Done button
-  document.getElementById('acc-done-btn').style.display = bal <= 0 ? 'inline-flex' : 'none';
+  // Always show Done button — allows moving customer to Sales Data even with balance pending
+  document.getElementById('acc-done-btn').style.display = 'inline-flex';
+  // Change label based on balance
+  document.getElementById('acc-done-btn').textContent = bal > 0 ? '✅ Mark Done (Balance Pending)' : '✅ Mark Done';
 
   openModal('m-acc');
 }
