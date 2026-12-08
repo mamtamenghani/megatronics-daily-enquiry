@@ -982,12 +982,21 @@ function renderDashboard() {
   setText('k-walk',  walkin);
   setText('k-call',  call);
 
-  // Platform
-  var platHtml = Object.keys(byPlatform).sort(function(a,b){return byPlatform[b]-byPlatform[a];})
-    .map(function(p) {
-      return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd)">' +
-        '<span style="font-size:12px">' + esc(p) + '</span><strong style="font-size:12px">' + byPlatform[p] + '</strong></div>';
-    }).join('');
+  // Platform — clickable tiles like GAS dashboard
+  var platforms = ['Phone','Walk-in','WhatsApp','Reference','Old Customer'];
+  var platHtml = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px">';
+  platforms.forEach(function(p) {
+    var cnt = byPlatform[p]||0;
+    var label = p==='Phone'?'Call':p;
+    platHtml += '<div onclick="filterByPlatform(\''+p+'\')" style="cursor:pointer;background:var(--bg2);border-radius:8px;padding:10px;text-align:center;border:1px solid var(--bd)">' +
+      '<div style="font-size:22px;font-weight:700;color:var(--pr)">' + cnt + '</div>' +
+      '<div style="font-size:11px;color:var(--mu)">' + label + '</div></div>';
+  });
+  var totalEnq = rows.length;
+  platHtml += '<div onclick="filterByPlatform(\'all\')" style="cursor:pointer;background:var(--pr);border-radius:8px;padding:10px;text-align:center;grid-column:span 3">' +
+    '<div style="font-size:22px;font-weight:700;color:#fff">' + totalEnq + '</div>' +
+    '<div style="font-size:11px;color:rgba(255,255,255,0.8)">Total Enquiries</div></div>';
+  platHtml += '</div>';
   document.getElementById('d-platform').innerHTML = platHtml || '<span style="color:var(--mu)">No data</span>';
 
   // Enquiry split donut
@@ -1036,12 +1045,35 @@ function renderDashboard() {
   var fHtml = '<div class="funnel">';
   funnelData.forEach(function(f) {
     var pct = Math.max(10, Math.round((f.val / maxVal) * 100));
-    fHtml += '<div class="funnel-stage">' +
-      '<div class="funnel-bar" style="width:' + pct + '%;background:' + f.color + '">' +
-        f.label + ' ' + f.val + '</div></div>';
+    var drop = f.prev !== undefined ? Math.round((1 - f.val/(f.prev||1))*100)+'% drop' : '';
+    fHtml += '<div class="funnel-stage" onclick="funnelClick(\''+f.label+'\')" style="cursor:pointer">' +
+      '<div class="funnel-bar" style="width:'+pct+'%;background:'+f.color+';color:#fff;font-size:11px;padding:0 8px">' +
+        '<span>'+f.label+'</span><strong style="margin-left:6px">'+f.val+'</strong></div>' +
+      '<span style="font-size:10px;color:var(--mu);margin-left:8px;white-space:nowrap">'+drop+'</span></div>';
   });
   fHtml += '</div>';
   document.getElementById('d-funnel').innerHTML = fHtml;
+
+  // Staff vs Purchased bar chart
+  var staffChartHtml = '<div style="overflow-x:auto"><table style="width:100%;font-size:11px;border-collapse:collapse">' +
+    '<thead><tr><th style="text-align:left;padding:4px;border-bottom:2px solid var(--bd)">Staff</th>' +
+    '<th style="padding:4px;border-bottom:2px solid var(--bd);color:#1a4fa0">Enquiries</th>' +
+    '<th style="padding:4px;border-bottom:2px solid var(--bd);color:#14883c">Purchased</th>' +
+    '<th style="padding:4px;border-bottom:2px solid var(--bd)">Conv%</th></tr></thead><tbody>';
+  STAFF.forEach(function(s) {
+    var enqs  = rows.filter(function(e){return e.staff_attended===s;}).length;
+    var purch = rows.filter(function(e){return e.staff_attended===s&&(e.status==='Ordered'||e.status==='Delivered');}).length;
+    var conv  = enqs>0?Math.round(purch/enqs*100):0;
+    staffChartHtml += '<tr style="cursor:pointer" onclick="filterByStaff(\''+s+'\')">' +
+      '<td style="padding:4px;border-bottom:1px solid var(--bd)">'+esc(s)+'</td>' +
+      '<td style="padding:4px;border-bottom:1px solid var(--bd);text-align:center;color:#1a4fa0;font-weight:700">'+enqs+'</td>' +
+      '<td style="padding:4px;border-bottom:1px solid var(--bd);text-align:center;color:#14883c;font-weight:700">'+purch+'</td>' +
+      '<td style="padding:4px;border-bottom:1px solid var(--bd);text-align:center;color:'+(conv>5?'var(--ok)':'var(--red)')+';font-weight:700">'+conv+'%</td></tr>';
+  });
+  staffChartHtml += '</tbody></table></div>';
+  document.getElementById('d-staff-body').innerHTML = '';
+  document.getElementById('d-staff-tbl').querySelector('thead').style.display = 'none';
+  document.getElementById('d-staff-tbl').parentElement.innerHTML = staffChartHtml;
 
   // Stock pipeline
   var toOrd  = _ordData.reduce(function(s,o){return s+o.items.filter(function(i){return i.purchaseStatus==='To order';}).length;},0);
@@ -1122,6 +1154,42 @@ function kpiClick(type) {
           '<td>' + stBadge(e.status) + '</td><td>' + fmtDate(e.date) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   openModal('m-kpi');
+}
+
+function filterByPlatform(platform) {
+  go('enquiry');
+  setTimeout(function() {
+    var sel = document.getElementById('ef-status');
+    if (sel) sel.value = '';
+    var search = document.getElementById('ef-search');
+    if (search) search.value = platform === 'all' ? '' : platform;
+    renderEnq();
+  }, 100);
+}
+
+function filterByStaff(staff) {
+  go('enquiry');
+  setTimeout(function() {
+    var sel = document.getElementById('ef-staff');
+    if (sel) sel.value = staff;
+    renderEnq();
+  }, 100);
+}
+
+function funnelClick(label) {
+  var statusMap = {
+    'Total Enquiries': '', 'Orders Placed': 'Ordered',
+    'In Progress': 'Ordered', 'Awaiting Cash': 'Ordered',
+    'Delivered': 'Delivered', 'Lost Customer': 'Lost'
+  };
+  var status = statusMap[label];
+  if (status === undefined) return;
+  go('enquiry');
+  setTimeout(function() {
+    var sel = document.getElementById('ef-status');
+    if (sel) sel.value = status;
+    renderEnq();
+  }, 100);
 }
 
 // ════════════════════════════════════════════════════════════════════
