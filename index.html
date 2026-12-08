@@ -1661,10 +1661,14 @@ async function createOrder(type) {
       return {
         ord_no: ordNo, enq_no: e.enq_no, order_type: type,
         customer_name: e.customer_name, phone_number: e.phone_number,
-        product_name: it.productName, qty: it.qty, amount: it.amount,
-        in_store: it.inStore, to_order: it.toOrder,
-        purchase_status: it.purchaseStatus, stock_eta: '',
-        stock_at_store: '', delivery_status: 'Pending'
+        product_name: it.productName,
+        qty: parseInt(it.qty)||1,
+        amount: parseFloat(it.amount)||0,
+        in_store: parseInt(it.inStore)||0,
+        to_order: parseInt(it.toOrder)||0,
+        purchase_status: it.purchaseStatus || 'To order',
+        stock_eta: null, stock_at_store: null,
+        delivery_status: 'Pending'
       };
     })
   );
@@ -1873,9 +1877,10 @@ async function saveOrderItems() {
       return {
         ord_no: _oiOrdNo, enq_no: o.enq_no, order_type: o.order_type,
         customer_name: o.customer_name, phone_number: o.phone_number,
-        product_name: it.productName, qty: it.qty, amount: it.amount,
-        in_store: it.inStore, to_order: it.toOrder,
-        purchase_status: 'To order', stock_eta: '', stock_at_store: 0,
+        product_name: it.productName,
+        qty: parseInt(it.qty)||1, amount: parseFloat(it.amount)||0,
+        in_store: parseInt(it.inStore)||0, to_order: parseInt(it.toOrder)||0,
+        purchase_status: 'To order', stock_eta: null, stock_at_store: null,
         delivery_status: o.delivery_status || 'Pending'
       };
     }));
@@ -1939,7 +1944,7 @@ async function saveAddOrderItem() {
       customer_name: o.customer_name, phone_number: o.phone_number,
       product_name: pn, qty: qty, amount: amt,
       in_store: inStore, to_order: toOrder,
-      purchase_status: 'To order', stock_eta: '', stock_at_store: 0,
+      purchase_status: 'To order', stock_eta: null, stock_at_store: null,
       delivery_status: o.delivery_status || 'Pending'
     });
     if (error) { toast('❌ '+error.message, 'err'); return; }
