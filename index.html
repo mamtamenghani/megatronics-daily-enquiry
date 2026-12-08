@@ -1671,7 +1671,7 @@ async function createOrder(type) {
         in_store: parseInt(it.inStore)||0,
         to_order: parseInt(it.toOrder)||0,
         purchase_status: it.purchaseStatus || 'To order',
-        stock_eta: null, stock_at_store: null,
+        stock_eta: '', stock_at_store: '',
         delivery_status: 'Pending'
       };
     })
@@ -1884,7 +1884,7 @@ async function saveOrderItems() {
         product_name: it.productName,
         qty: parseInt(it.qty)||1, amount: parseFloat(it.amount)||0,
         in_store: parseInt(it.inStore)||0, to_order: parseInt(it.toOrder)||0,
-        purchase_status: 'To order', stock_eta: null, stock_at_store: null,
+        purchase_status: 'To order', stock_eta: '', stock_at_store: '',
         delivery_status: o.delivery_status || 'Pending'
       };
     }));
@@ -1949,7 +1949,7 @@ async function saveAddOrderItem() {
       customer_name: o.customer_name, phone_number: o.phone_number,
       product_name: pn, qty: qty, amount: amt,
       in_store: inStore, to_order: toOrder,
-      purchase_status: purchaseStatus, stock_eta: null, stock_at_store: null,
+      purchase_status: purchaseStatus, stock_eta: '', stock_at_store: '',
       delivery_status: o.delivery_status || 'Pending'
     });
     if (error) { toast('❌ '+error.message, 'err'); return; }
