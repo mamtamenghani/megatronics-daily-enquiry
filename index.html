@@ -358,7 +358,10 @@ tbody td{padding:7px 8px;vertical-align:middle;font-size:12px}
 <div class="page" id="pg-regular">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
     <div class="pg-title" style="margin:0">Regular Orders — Order to Delivery</div>
-    <button class="btn btn-o btn-sm" onclick="loadAll()">↻ Refresh</button>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-g btn-sm" onclick="openAddOrderItem('Regular')">+ Add Item to Order</button>
+      <button class="btn btn-o btn-sm" onclick="loadAll()">↻ Refresh</button>
+    </div>
   </div>
   <div class="card" style="overflow:hidden">
     <div class="tw">
@@ -383,7 +386,10 @@ tbody td{padding:7px 8px;vertical-align:middle;font-size:12px}
 <div class="page" id="pg-package">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
     <div class="pg-title" style="margin:0">Package Orders — Order to Delivery</div>
-    <button class="btn btn-o btn-sm" onclick="loadAll()">↻ Refresh</button>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-g btn-sm" onclick="openAddOrderItem('Package')">+ Add Item to Order</button>
+      <button class="btn btn-o btn-sm" onclick="loadAll()">↻ Refresh</button>
+    </div>
   </div>
   <div class="card" style="overflow:hidden">
     <div class="tw">
@@ -599,6 +605,69 @@ tbody td{padding:7px 8px;vertical-align:middle;font-size:12px}
       <button class="btn btn-y" onclick="createOrder('Package')" style="width:100%;margin-bottom:10px;padding:12px;font-size:14px">
         🎁 Package Order</button>
       <button class="btn btn-o" onclick="closeModal('m-order-type')" style="width:100%;padding:10px">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ORDER ITEMS EDITOR -->
+<div class="mbg" id="m-order-items">
+  <div class="modal" style="max-width:680px">
+    <div class="modal-hd">
+      <h2 id="oi-title">Edit Order Items</h2>
+      <button class="modal-cl" onclick="closeModal('m-order-items')">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div style="font-size:12px;color:var(--mu)" id="oi-info"></div>
+        <button class="btn btn-o btn-sm" onclick="addOrderItemRow()">+ Add Product Row</button>
+      </div>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr><th>Sl</th><th>Product Name</th><th>Qty</th><th>Rate (₹)</th><th>Stock</th><th>Notes</th><th></th></tr>
+          </thead>
+          <tbody id="oi-items"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-o" onclick="closeModal('m-order-items')">Cancel</button>
+      <button class="btn btn-p" id="oi-save-btn" onclick="saveOrderItems()">
+        <span id="oi-spin" class="spin" style="display:none"></span> 💾 Save Items
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADD ITEM TO ORDER (choose which order first) -->
+<div class="mbg" id="m-add-order-item">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-hd">
+      <h2 id="aoi-title">Add Item to Order</h2>
+      <button class="modal-cl" onclick="closeModal('m-add-order-item')">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div class="f" style="margin-bottom:12px">
+        <label>Select Order</label>
+        <select id="aoi-ord-select"></select>
+      </div>
+      <div class="f" style="margin-bottom:8px">
+        <label>Product Name</label>
+        <input list="prod-dl" id="aoi-pn" placeholder="Start typing…"/>
+      </div>
+      <div class="fg">
+        <div class="f"><label>Qty</label><input type="number" id="aoi-qty" value="1" min="1"/></div>
+        <div class="f"><label>Rate (₹)</label><input type="number" id="aoi-amt" placeholder="0" min="0"/></div>
+      </div>
+      <div class="f" style="margin-top:8px">
+        <label>Notes</label><input id="aoi-nt" placeholder="optional notes…"/>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-o" onclick="closeModal('m-add-order-item')">Cancel</button>
+      <button class="btn btn-g" onclick="saveAddOrderItem()">
+        <span id="aoi-spin" class="spin" style="display:none"></span> + Add to Order
+      </button>
     </div>
   </div>
 </div>
@@ -1200,18 +1269,41 @@ function phoneNameLookup() {}
 
 function collectEnqItems(prefix) {
   var items = [];
-  for (var i=1; i<=(_neRowCnt+20); i++) {
-    var pnEl = document.getElementById(prefix+'pn-'+i);
-    if (!pnEl) continue;
+  // Scan all tr rows in the items tbody
+  var tbody = document.getElementById(prefix === 'ne-' ? 'ne-items' : 'ee-items');
+  if (!tbody) {
+    // fallback: scan by id up to high count
+    for (var i=1; i<=100; i++) {
+      var pnEl2 = document.getElementById(prefix+'pn-'+i);
+      if (!pnEl2) continue;
+      var pn2 = pnEl2.value.trim();
+      if (!pn2) continue;
+      items.push({
+        sl: items.length+1, productName: pn2,
+        qty: parseInt((document.getElementById(prefix+'qty-'+i)||{}).value)||1,
+        amount: parseFloat((document.getElementById(prefix+'amt-'+i)||{}).value)||0,
+        itemNotes: ((document.getElementById(prefix+'nt-'+i)||{}).value||'').trim()
+      });
+    }
+    return items;
+  }
+  // Use DOM rows for reliability
+  var rows = tbody.querySelectorAll('tr');
+  rows.forEach(function(tr) {
+    var id = tr.id; // e.g. ne-row-3
+    if (!id) return;
+    var n = id.split('-').pop();
+    var pnEl = document.getElementById(prefix+'pn-'+n);
+    if (!pnEl) return;
     var pn = pnEl.value.trim();
-    if (!pn) continue;
+    if (!pn) return;
     items.push({
       sl: items.length+1, productName: pn,
-      qty: parseInt((document.getElementById(prefix+'qty-'+i)||{}).value)||1,
-      amount: parseFloat((document.getElementById(prefix+'amt-'+i)||{}).value)||0,
-      itemNotes: ((document.getElementById(prefix+'nt-'+i)||{}).value||'').trim()
+      qty: parseInt((document.getElementById(prefix+'qty-'+n)||{}).value)||1,
+      amount: parseFloat((document.getElementById(prefix+'amt-'+n)||{}).value)||0,
+      itemNotes: ((document.getElementById(prefix+'nt-'+n)||{}).value||'').trim()
     });
-  }
+  });
   return items;
 }
 
@@ -1391,17 +1483,26 @@ async function saveEditEnq() {
 }
 
 function collectEditItems() {
-  var items=[];
-  for (var i=1;i<=(_eeRowCnt+20);i++) {
-    var pnEl=document.getElementById('ee-pn-'+i);
-    if (!pnEl) continue;
-    var pn=pnEl.value.trim();
-    if (!pn) continue;
-    items.push({sl:items.length+1,productName:pn,
-      qty:parseInt((document.getElementById('ee-qty-'+i)||{}).value)||1,
-      amount:parseFloat((document.getElementById('ee-amt-'+i)||{}).value)||0,
-      itemNotes:((document.getElementById('ee-nt-'+i)||{}).value||'').trim()});
-  }
+  var items = [];
+  // Use DOM rows for reliability (same approach as collectEnqItems)
+  var tbody = document.getElementById('ee-items');
+  if (!tbody) return items;
+  var rows = tbody.querySelectorAll('tr');
+  rows.forEach(function(tr) {
+    var id = tr.id; // e.g. ee-row-3
+    if (!id) return;
+    var n = id.split('-').pop();
+    var pnEl = document.getElementById('ee-pn-'+n);
+    if (!pnEl) return;
+    var pn = pnEl.value.trim();
+    if (!pn) return;
+    items.push({
+      sl: items.length+1, productName: pn,
+      qty: parseInt((document.getElementById('ee-qty-'+n)||{}).value)||1,
+      amount: parseFloat((document.getElementById('ee-amt-'+n)||{}).value)||0,
+      itemNotes: ((document.getElementById('ee-nt-'+n)||{}).value||'').trim()
+    });
+  });
   return items;
 }
 
@@ -1539,7 +1640,12 @@ async function createOrder(type) {
   var ordNo = prefix + String(existing + 1).padStart(4,'0');
 
   // Build order items with stock calculation
-  var items = (e.items||[]).map(function(it) {
+  var srcItems = (e.items||[]).filter(function(it){ return it.productName; });
+  // If enquiry had no products, still create the order with a placeholder row
+  if (!srcItems.length) {
+    srcItems = [{ productName: '(Item TBD)', qty: 1, amount: 0 }];
+  }
+  var items = srcItems.map(function(it) {
     var inStore = getStock(it.productName) || 0;
     var toOrder = Math.max(0, (it.qty||1) - inStore);
     return {
@@ -1621,8 +1727,9 @@ function renderOrders(type) {
       html += '<tr>';
       if (firstRow) {
         html += '<td rowspan="'+items.length+'" style="vertical-align:top">' +
-          '<span class="ord-link" onclick="openEditEnq(\''+esc(o.enq_no)+'\')">' + esc(o.ord_no) + '</span>' +
-          '<br><small class="enq-link" onclick="openEditEnq(\''+esc(o.enq_no)+'\')">'+esc(o.enq_no)+'</small></td>' +
+          '<span class="ord-link" onclick="openOrderItems(\''+esc(o.ord_no)+'\')">' + esc(o.ord_no) + '</span>' +
+          '<br><small class="enq-link" onclick="openEditEnq(\''+esc(o.enq_no)+'\')">'+esc(o.enq_no)+'</small>' +
+          '<br><button class="btn btn-g btn-sm" style="margin-top:4px;font-size:10px" onclick="openOrderItems(\''+esc(o.ord_no)+'\')">✏ Edit Items</button></td>' +
           '<td rowspan="'+items.length+'" style="vertical-align:top"><strong>'+esc(o.customer_name)+'</strong>' +
           '<br><span style="font-size:10px;color:var(--mu)">'+esc(o.phone_number)+'</span></td>';
         firstRow = false;
@@ -1680,6 +1787,182 @@ async function updateETA(ordNo, productName, val) {
 }
 async function updateStockAtStore(ordNo, productName, val) {
   await _sb.from('orders').update({ stock_at_store: parseFloat(val)||0 }).eq('ord_no',ordNo).eq('product_name',productName);
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  ORDER ITEMS EDIT MODAL
+// ════════════════════════════════════════════════════════════════════
+var _oiOrdNo = '';
+var _oiRowCnt = 0;
+
+function openOrderItems(ordNo) {
+  /* Opens modal to view/edit all items for one order */
+  var o = _ordData.find(function(x){ return x.ord_no === ordNo; });
+  if (!o) { toast('Order not found', 'err'); return; }
+  _oiOrdNo = ordNo;
+  _oiRowCnt = 0;
+  document.getElementById('oi-title').textContent = 'Edit Items — ' + ordNo;
+  document.getElementById('oi-info').textContent = o.customer_name + ' · ' + o.order_type + ' Order';
+  var tb = document.getElementById('oi-items');
+  tb.innerHTML = '';
+  var items = o.items || [];
+  if (!items.length) items = [{ productName:'', qty:1, amount:0, itemNotes:'' }];
+  items.forEach(function(it) {
+    addOrderItemRow(it.productName, it.qty, it.amount, it.itemNotes);
+  });
+  openModal('m-order-items');
+}
+
+function addOrderItemRow(pn, qty, amt, nt) {
+  _oiRowCnt++;
+  var n = _oiRowCnt;
+  var inStore = pn ? (getStock(pn)||0) : 0;
+  var tr = document.createElement('tr');
+  tr.id = 'oi-row-' + n;
+  tr.innerHTML =
+    '<td style="text-align:center;color:var(--mu)">' + n + '</td>' +
+    '<td><input list="prod-dl" id="oi-pn-'+n+'" value="'+esc(pn||'')+'" placeholder="Product…" ' +
+      'oninput="updateOiStock('+n+')" style="min-width:140px"/></td>' +
+    '<td><input type="number" id="oi-qty-'+n+'" value="'+(qty||1)+'" min="1" style="width:52px"/></td>' +
+    '<td><input type="number" id="oi-amt-'+n+'" value="'+(amt||'')+'" min="0" placeholder="₹" style="width:80px"/></td>' +
+    '<td id="oi-stk-'+n+'" style="font-size:11px">' + (pn ? stockBadge(pn) : '—') + '</td>' +
+    '<td><input id="oi-nt-'+n+'" value="'+esc(nt||'')+'" placeholder="note…" style="min-width:80px"/></td>' +
+    '<td><button onclick="removeRow(\'oi-row-'+n+'\')" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:16px">✕</button></td>';
+  document.getElementById('oi-items').appendChild(tr);
+}
+
+function updateOiStock(n) {
+  var pn = (document.getElementById('oi-pn-'+n)||{}).value||'';
+  var el = document.getElementById('oi-stk-'+n);
+  if (el) el.innerHTML = pn ? stockBadge(pn) : '—';
+}
+
+async function saveOrderItems() {
+  /* Delete old rows, insert updated rows for this order */
+  var o = _ordData.find(function(x){ return x.ord_no === _oiOrdNo; });
+  if (!o) return;
+
+  var items = [];
+  var tbody = document.getElementById('oi-items');
+  tbody.querySelectorAll('tr').forEach(function(tr) {
+    var n = tr.id.split('-').pop();
+    var pnEl = document.getElementById('oi-pn-'+n);
+    if (!pnEl) return;
+    var pn = pnEl.value.trim();
+    if (!pn) return;
+    var qty = parseInt((document.getElementById('oi-qty-'+n)||{}).value)||1;
+    var amt = parseFloat((document.getElementById('oi-amt-'+n)||{}).value)||0;
+    var nt  = ((document.getElementById('oi-nt-'+n)||{}).value||'').trim();
+    var inStore = getStock(pn)||0;
+    items.push({ productName:pn, qty:qty, amount:amt, itemNotes:nt,
+                 inStore:inStore, toOrder:Math.max(0,qty-inStore) });
+  });
+
+  if (!items.length) { toast('Add at least one product', 'err'); return; }
+
+  var btn = document.getElementById('oi-save-btn');
+  var spin = document.getElementById('oi-spin');
+  btn.disabled = true; spin.style.display = 'inline-block';
+
+  try {
+    // Delete existing rows for this order
+    await _sb.from('orders').delete().eq('ord_no', _oiOrdNo);
+
+    // Re-insert updated rows
+    var { error } = await _sb.from('orders').insert(items.map(function(it) {
+      return {
+        ord_no: _oiOrdNo, enq_no: o.enq_no, order_type: o.order_type,
+        customer_name: o.customer_name, phone_number: o.phone_number,
+        product_name: it.productName, qty: it.qty, amount: it.amount,
+        in_store: it.inStore, to_order: it.toOrder,
+        purchase_status: 'To order', stock_eta: '', stock_at_store: 0,
+        delivery_status: o.delivery_status || 'Pending'
+      };
+    }));
+
+    if (error) { toast('❌ Save failed: '+error.message, 'err'); return; }
+
+    // Update account total_billed
+    var total = items.reduce(function(s,it){return s+(it.amount||0)*(it.qty||1);},0);
+    await _sb.from('accounts').update({
+      total_billed: total,
+      balance_due: Math.max(0, total - (parseFloat((_accData.find(function(a){return a.ord_no===_oiOrdNo;})||{}).total_received)||0))
+    }).eq('ord_no', _oiOrdNo);
+
+    toast('✅ Order items updated', 'ok');
+    closeModal('m-order-items');
+    await loadAll();
+  } catch(err) {
+    toast('❌ ' + err.message, 'err');
+  } finally {
+    btn.disabled = false; spin.style.display = 'none';
+  }
+}
+
+// openAddOrderItem — "Add Item to Order" button at top of Regular/Package page
+function openAddOrderItem(type) {
+  var orders = _ordData.filter(function(o){ return o.order_type === type; });
+  if (!orders.length) { toast('No '+type+' orders yet', 'err'); return; }
+  var sel = document.getElementById('aoi-ord-select');
+  sel.innerHTML = orders.map(function(o) {
+    return '<option value="'+esc(o.ord_no)+'">'+esc(o.ord_no)+' — '+esc(o.customer_name)+'</option>';
+  }).join('');
+  document.getElementById('aoi-title').textContent = 'Add Item to ' + type + ' Order';
+  document.getElementById('aoi-pn').value = '';
+  document.getElementById('aoi-qty').value = '1';
+  document.getElementById('aoi-amt').value = '';
+  document.getElementById('aoi-nt').value = '';
+  openModal('m-add-order-item');
+}
+
+async function saveAddOrderItem() {
+  var ordNo = (document.getElementById('aoi-ord-select')||{}).value||'';
+  var pn    = ((document.getElementById('aoi-pn')||{}).value||'').trim();
+  var qty   = parseInt((document.getElementById('aoi-qty')||{}).value)||1;
+  var amt   = parseFloat((document.getElementById('aoi-amt')||{}).value)||0;
+  var nt    = ((document.getElementById('aoi-nt')||{}).value||'').trim();
+
+  if (!ordNo) { toast('Select an order', 'err'); return; }
+  if (!pn)    { toast('Enter product name', 'err'); return; }
+
+  var o = _ordData.find(function(x){ return x.ord_no === ordNo; });
+  if (!o) return;
+
+  var spin = document.getElementById('aoi-spin');
+  spin.style.display = 'inline-block';
+
+  try {
+    var inStore = getStock(pn)||0;
+    var toOrder = Math.max(0, qty - inStore);
+    var { error } = await _sb.from('orders').insert({
+      ord_no: ordNo, enq_no: o.enq_no, order_type: o.order_type,
+      customer_name: o.customer_name, phone_number: o.phone_number,
+      product_name: pn, qty: qty, amount: amt,
+      in_store: inStore, to_order: toOrder,
+      purchase_status: 'To order', stock_eta: '', stock_at_store: 0,
+      delivery_status: o.delivery_status || 'Pending'
+    });
+    if (error) { toast('❌ '+error.message, 'err'); return; }
+
+    // Update account total_billed
+    var acc = _accData.find(function(a){ return a.ord_no === ordNo; });
+    if (acc) {
+      var newBilled = (parseFloat(acc.total_billed)||0) + amt*qty;
+      await _sb.from('accounts').update({
+        total_billed: newBilled,
+        balance_due: Math.max(0, newBilled - (parseFloat(acc.total_received)||0))
+      }).eq('ord_no', ordNo);
+    }
+
+    toast('✅ Item added to ' + ordNo, 'ok');
+    closeModal('m-add-order-item');
+    addToDatalist(pn);
+    await loadAll();
+  } catch(err) {
+    toast('❌ ' + err.message, 'err');
+  } finally {
+    spin.style.display = 'none';
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -1751,6 +2034,28 @@ function openAccDetail(ordNo) {
       'display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
       '<span style="font-size:12px">⚠ Balance pending — send payment reminder on WhatsApp</span>' +
       '<button class="btn btn-wa btn-sm" onclick="sendPaymentReminder(\''+esc(ordNo)+'\')">💬 Send Reminder</button></div>';
+  }
+
+  // Products in this order
+  var ord = _ordData.find(function(x){ return x.ord_no === ordNo; });
+  if (ord && ord.items && ord.items.length) {
+    html += '<div style="font-size:11px;font-weight:700;color:var(--mu);margin-bottom:4px;margin-top:8px">ORDER ITEMS</div>';
+    html += '<div class="tw" style="margin-bottom:12px"><table>' +
+      '<thead><tr><th>#</th><th>Product</th><th>Qty</th><th>Rate</th><th>Total</th><th>Status</th></tr></thead><tbody>' +
+      ord.items.map(function(it,i) {
+        var net = (parseFloat(it.amount)||0)*(it.qty||1);
+        return '<tr><td>'+(i+1)+'</td><td>'+esc(it.productName)+'</td>' +
+          '<td style="text-align:center">'+(it.qty||1)+'</td>' +
+          '<td style="text-align:right">₹'+fmtAmt(it.amount||0)+'</td>' +
+          '<td style="text-align:right;font-weight:700">₹'+fmtAmt(net)+'</td>' +
+          '<td><span class="badge b-pend">'+esc(it.purchaseStatus||'To order')+'</span></td></tr>';
+      }).join('') +
+      '</tbody></table></div>';
+    html += '<div style="text-align:right;margin-bottom:10px">' +
+      '<button class="btn btn-o btn-sm" onclick="closeModal(\'m-acc\');openOrderItems(\''+esc(ordNo)+'\')">✏ Edit Items</button></div>';
+  } else {
+    html += '<div style="margin-bottom:12px;padding:8px;background:#fef9c3;border-radius:6px;font-size:12px">' +
+      '⚠ No order items found. <button class="btn btn-o btn-sm" onclick="closeModal(\'m-acc\');openOrderItems(\''+esc(ordNo)+'\')">+ Add Items</button></div>';
   }
 
   // Payment history
