@@ -1699,11 +1699,18 @@ function collectEditItems() {
 // ════════════════════════════════════════════════════════════════════
 //  QUOTATION
 // ════════════════════════════════════════════════════════════════════
+// Quote numbers come from the sheet (QT0664 …). Remember them so the printout matches.
+function quoteNoGet(enqNo) { try { return (JSON.parse(localStorage.getItem('quoteNos')||'{}'))[enqNo] || ''; } catch(e) { return ''; } }
+function quoteNoSet(enqNo, qno) {
+  try { var m = JSON.parse(localStorage.getItem('quoteNos')||'{}'); m[enqNo] = qno; localStorage.setItem('quoteNos', JSON.stringify(m)); } catch(e) {}
+  // if this quotation is open right now, swap the number in place
+  document.querySelectorAll('.quote-no-' + enqNo).forEach(function(el){ el.textContent = qno; });
+}
 function openQuot(enqNo) {
   var e = _enqData.find(function(x){return x.enq_no===enqNo;});
   if (!e) return;
   _quotTarget = e;
-  var quoteNo = 'QT-' + enqNo;
+  var quoteNo = quoteNoGet(enqNo) || 'QT-' + enqNo;
   var items   = e.items || [];
   var total   = items.reduce(function(s,it){return s+(parseFloat(it.amount)||0)*(it.qty||1);},0);
 
@@ -1717,7 +1724,7 @@ function openQuot(enqNo) {
     '<div><div>TO:</div><div><strong>NAME: ' + esc(e.customer_name) + '</strong></div>' +
     '<div>ADDRESS: ' + esc(e.place||'') + '</div>' +
     '<div>PHONE NO: ' + esc(e.phone_number) + '</div></div>' +
-    '<div style="text-align:right"><div>QUOTE#: ' + esc(quoteNo) + '</div>' +
+    '<div style="text-align:right"><div>QUOTE#: <span class="quote-no-' + esc(enqNo) + '">' + esc(quoteNo) + '</span></div>' +
     '<div>DATE: ' + fmtDate(todayYMD()) + '</div>' +
     '<div>ENQ#: ' + esc(enqNo) + '</div></div>' +
     '</div>' +
@@ -1765,6 +1772,12 @@ function openQuot(enqNo) {
   document.getElementById('quot-preview').innerHTML = html;
   document.getElementById('quot-print-area').innerHTML = '<div style="padding:20px;font-family:Arial">' + html + '</div>';
   openModal('m-quot');
+
+  // Copy the quotation to the Google Sheet (only when at least one price is filled in)
+  if (total > 0) {
+    syncGAS({action:'save_quotation', enqNo:enqNo, customerName:e.customer_name, phone:e.phone_number, place:e.place||'',
+      items: items.map(function(it){ return {productName:it.productName, qty:it.qty||1, rate:parseFloat(it.amount)||0, gst:18, itemNotes:it.itemNotes||''}; })});
+  }
 
   // Mark as Quotation Sent
   if (e.status === 'Enquiry') {
@@ -2640,6 +2653,10 @@ async function runGasQueue() {
       if (res.success) {
         if (item.action === 'new_enquiry' || item.action === 'new_order' || item.action === 'record_payment')
           toast('📄 Saved to Google Sheet', 'ok');
+        if (item.action === 'save_quotation') {
+          if (res.quoteNo) quoteNoSet(item.enqNo, res.quoteNo);      // show the real sheet number
+          if (!res.duplicate) toast('📄 Quotation ' + (res.quoteNo||'') + ' saved to Google Sheet', 'ok');
+        }
       } else {
         console.warn('Sheet sync failed', item.action, res);
         toast('⚠️ Sheet sync failed: ' + (res.error || 'unknown error'), 'err');
