@@ -785,6 +785,7 @@ var _quotTarget = null;
   await loadStockFromGAS(); // Load stock FIRST so badges show correctly
   await loadAll();          // Then load enquiries/orders (renderEnq uses _stockMap)
   setupRealtime();
+  gasQueueLoad(); runGasQueue();   // re-send anything that was waiting
 })();
 
 function populateDropdowns() {
@@ -2573,16 +2574,65 @@ async function generateEnqNo() {
 // ════════════════════════════════════════════════════════════════════
 //  BACKGROUND GAS SYNC
 // ════════════════════════════════════════════════════════════════════
+// Every change is sent to the Google Sheet (via Apps Script). The reply is read,
+// so a failure shows a warning instead of being silent. If the internet drops,
+// changes wait in a queue (kept in this browser) and are re-sent in order.
+var _gasQueue = [];
+var _gasBusy  = false;
+function gasQueueLoad() { try { _gasQueue = JSON.parse(localStorage.getItem('gasQueue') || '[]'); } catch(e) { _gasQueue = []; } }
+function gasQueueSave() { try { localStorage.setItem('gasQueue', JSON.stringify(_gasQueue.slice(-200))); } catch(e) {} }
+
+async function gasSend(payload) {
+  var ctl = new AbortController();
+  var t = setTimeout(function(){ ctl.abort(); }, 45000);
+  try {
+    // text/plain keeps this a "simple" request (no preflight), so the reply can be read
+    var r = await fetch(GAS_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+                                   body:JSON.stringify(payload), signal:ctl.signal });
+    clearTimeout(t);
+    return await r.json();
+  } catch(e) {
+    clearTimeout(t);
+    return { success:false, network:true, error:e.message };
+  }
+}
+
+async function runGasQueue() {
+  if (_gasBusy) return;
+  _gasBusy = true;
+  try {
+    while (_gasQueue.length) {
+      var item = _gasQueue[0];
+      var res = await gasSend(item);
+      if (res.network) {
+        if (item.action === 'record_payment') {          // never re-send a payment: could double-count
+          _gasQueue.shift(); gasQueueSave();
+          toast('⚠️ Payment saved in app, but sheet sync is unsure — check the Advances tab', 'err');
+          continue;
+        }
+        break;                                           // offline: keep the rest and try again later
+      }
+      _gasQueue.shift(); gasQueueSave();
+      if (res.success) {
+        if (item.action === 'new_enquiry' || item.action === 'new_order' || item.action === 'record_payment')
+          toast('📄 Saved to Google Sheet', 'ok');
+      } else {
+        console.warn('Sheet sync failed', item.action, res);
+        toast('⚠️ Sheet sync failed: ' + (res.error || 'unknown error'), 'err');
+      }
+    }
+  } finally { _gasBusy = false; }
+}
+
 function syncGAS(payload) {
   try {
     payload.secret = WEBHOOK_SECRET;
-    fetch(GAS_URL, {
-      method:'POST', mode:'no-cors',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    }).catch(function(){});
-  } catch(e){}
+    _gasQueue.push(payload);
+    gasQueueSave();
+    runGasQueue();
+  } catch(e) {}
 }
+window.addEventListener('online', function(){ runGasQueue(); });
 
 // ════════════════════════════════════════════════════════════════════
 //  PRODUCT DATALIST
