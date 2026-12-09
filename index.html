@@ -814,21 +814,41 @@ async function loadStockFromGAS() {
   try {
     var resp = await fetch(GAS_URL + '?action=getStock');
     var data = await resp.json();
-    if (data.success && data.stock) _stockMap = data.stock;
+    if (data.success && data.stock) { _stockMap = data.stock; _stockMemo = {}; }
   } catch(e) { /* silent — stock will show — */ }
 }
 
+var _stockMemo = {};
 function getStock(productName) {
   if (!productName) return null;
   var key = String(productName).toLowerCase().trim();
-  // Exact match
-  if (_stockMap[key]) return _stockMap[key].qty;
-  // Prefix match
-  var keys = Object.keys(_stockMap);
-  for (var i = 0; i < keys.length; i++) {
-    if (keys[i].startsWith(key.slice(0, 6)) && key.length >= 4) return _stockMap[keys[i]].qty;
+  if (!key) return null;
+  if (_stockMemo[key] !== undefined) return _stockMemo[key];
+  var out = null;
+  if (_stockMap[key]) {
+    out = _stockMap[key].qty;                                   // exact name
+  } else {
+    var keys = Object.keys(_stockMap);
+    // one full name starts with the other
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf(key) === 0 || key.indexOf(keys[i]) === 0) { out = _stockMap[keys[i]].qty; break; }
+    }
+    if (out === null) {
+      // best word overlap (needs 2 matching words, or 1 if the name is a single word)
+      var words = function(t){ return t.replace(/[^a-z0-9]/g, ' ').split(/\s+/).filter(function(w){ return w.length > 1; }); };
+      var qw = words(key);
+      var need = qw.length === 1 ? 1 : 2, best = null, bestScore = 0;
+      for (var j = 0; j < keys.length; j++) {
+        var iw = words(keys[j]);
+        var common = qw.filter(function(w){ return iw.indexOf(w) !== -1; }).length;
+        // at least 2 shared words AND at least 60% of the product's words
+        if (common >= need && common >= qw.length * 0.6 && common > bestScore) { bestScore = common; best = keys[j]; }
+      }
+      if (best !== null) out = _stockMap[best].qty;
+    }
   }
-  return null;
+  _stockMemo[key] = out;
+  return out;
 }
 
 function stockBadge(productName) {
@@ -1485,6 +1505,9 @@ async function submitEnq(sendWA) {
   var status   = getVal('ne-status');
   var items    = collectEnqItems('ne-');
 
+  if (!name)  { toast('⚠️ Enter the customer name', 'err'); document.getElementById('ne-name').focus();  return; }
+  if (!phone) { toast('⚠️ Enter the phone number', 'err');  document.getElementById('ne-phone').focus(); return; }
+
   var btn  = document.getElementById('ne-save-btn');
   var spin = document.getElementById('ne-spin');
   btn.disabled = true; spin.style.display = 'inline-block';
@@ -1597,7 +1620,8 @@ async function saveEditEnq() {
   var enqNo = _editEnqNo;
   var name  = getVal('ee-name').trim();
   var phone = getVal('ee-phone').trim();
-  if (!name) { toast('Name required','err'); return; }
+  if (!name)  { toast('⚠️ Enter the customer name','err'); return; }
+  if (!phone) { toast('⚠️ Enter the phone number','err');  return; }
 
   var items = collectEditItems();
   var btn = document.getElementById('ee-save-btn');
