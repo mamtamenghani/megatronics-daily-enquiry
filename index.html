@@ -308,6 +308,16 @@ tbody td{padding:7px 8px;vertical-align:middle;font-size:12px}
   <div class="card">
     <div class="card-hd">Sales Funnel — Pipeline</div>
     <div class="card-bd" id="d-funnel"></div>
+    <div id="funnel-detail" style="display:none;margin:0 12px 12px;border:1px solid var(--bd);border-radius:8px;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--hd)">
+        <span id="funnel-detail-title" style="font-size:13px;font-weight:700"></span>
+        <button onclick="document.getElementById('funnel-detail').style.display='none'" style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--mu)">&times;</button>
+      </div>
+      <div class="tw"><table>
+        <thead><tr><th>#</th><th>Enq No.</th><th>Customer</th><th>Phone</th><th>Place</th><th>Date</th><th>Status</th><th>Products</th></tr></thead>
+        <tbody id="funnel-detail-body"></tbody>
+      </table></div>
+    </div>
   </div>
 
   <!-- Stock Pipeline -->
@@ -1024,37 +1034,43 @@ function renderDashboard() {
     barRow('Balance Due', totalBal, totalBilled, '#d92d20');
 
 
-  // Funnel — tapered bars like GAS app
-  var funnelData = [
-    { label:'Total Enquiries', val:rows.length, color:'#1a4fa0' },
-    { label:'Orders Placed',   val:ordered, color:'#5b21b6' },
-    { label:'In Progress',     val:_ordData.filter(function(o){return o.delivery_status==='In Progress';}).length, color:'#0ea5e9' },
-    { label:'Awaiting Stock',  val:_ordData.reduce(function(s,o){return s+o.items.filter(function(i){return i.purchaseStatus==='To order';}).length;},0), color:'#f59e0b' },
-    { label:'Awaiting Cash',   val:_accData.filter(function(a){return parseFloat(a.balance_due)>0;}).length, color:'#f97316' },
-    { label:'Delivered',       val:delivered, color:'#14883c' },
-    { label:'Lost Customer',   val:lost, color:'#d92d20' }
-  ];
-  var maxVal = Math.max(rows.length, 1);
-  var fHtml = '<div style="padding:4px 0">';
-  funnelData.forEach(function(f, i) {
-    // Width: 100% for first stage, then proportional but min 8% so label shows
-    var pct = i === 0 ? 100 : Math.max(8, Math.round((f.val / maxVal) * 100));
-    // Drop % vs previous stage
-    var prevVal = i > 0 ? funnelData[i-1].val : f.val;
-    var dropPct = prevVal > 0 && i > 0 ? Math.round((1 - f.val / prevVal) * 100) : null;
-    var dropLabel = dropPct !== null ? '<span style="font-size:10px;color:var(--mu);white-space:nowrap;flex-shrink:0">▼ '+dropPct+'%</span>' : '<span style="font-size:10px;color:var(--mu);white-space:nowrap;flex-shrink:0">&nbsp;</span>';
-    fHtml += '<div onclick="funnelClick(\''+f.label+'\')" style="cursor:pointer;display:flex;align-items:center;gap:6px;margin:3px 0">' +
-      '<div style="flex:1;position:relative;height:30px">' +
-        '<div style="position:absolute;left:0;top:0;width:'+pct+'%;height:100%;background:'+f.color+';border-radius:0 4px 4px 0;display:flex;align-items:center;padding:0 10px;min-width:120px;transition:width .3s">' +
-          '<span style="color:#fff;font-size:11px;font-weight:600;white-space:nowrap">'+f.label+'</span>' +
-          '<strong style="color:#fff;font-size:13px;margin-left:auto;padding-left:8px">'+f.val+'</strong>' +
-        '</div>' +
-      '</div>' +
-      dropLabel +
-    '</div>';
+  // Funnel — same 7-stage 3D funnel as the old app. Each enquiry sits in ONE stage.
+  var stageRows = { totalEnquiries:[], ordersPlaced:[], inProgress:[], awaitingStock:[],
+                    awaitingCash:[], delivered:[], lost:[] };
+  var deliveredEnq = {}, awaitStockEnq = {}, balanceEnq = {};
+  _ordData.forEach(function(o) {
+    if (o.delivery_status === 'Delivered') deliveredEnq[o.enq_no] = true;
+    (o.items||[]).forEach(function(i){ if (i.purchaseStatus === 'Ordered') awaitStockEnq[o.enq_no] = true; });
   });
-  fHtml += '</div>';
-  document.getElementById('d-funnel').innerHTML = fHtml;
+  _accData.forEach(function(a) {
+    if ((parseFloat(a.balance_due)||0) > 0) balanceEnq[a.enq_no] = true;
+  });
+  var cntF = { inProgress:0, awaitingStock:0, awaitingCash:0, delivered:0, lost:0 };
+  rows.forEach(function(e) {
+    stageRows.totalEnquiries.push(e);
+    if (e.status === 'Lost') { cntF.lost++; stageRows.lost.push(e); return; }
+    if (deliveredEnq[e.enq_no] || e.status === 'Delivered') {
+      stageRows.ordersPlaced.push(e);
+      if (balanceEnq[e.enq_no]) { cntF.awaitingCash++; stageRows.awaitingCash.push(e); }
+      else { cntF.delivered++; stageRows.delivered.push(e); }
+      return;
+    }
+    if (e.status === 'Ordered') {
+      stageRows.ordersPlaced.push(e);
+      if (awaitStockEnq[e.enq_no]) { cntF.awaitingStock++; stageRows.awaitingStock.push(e); }
+      else { cntF.inProgress++; stageRows.inProgress.push(e); }
+    }
+  });
+  _funnelRows = stageRows;
+  document.getElementById('d-funnel').innerHTML = drawFunnel({
+    totalEnquiries: rows.length,
+    ordersPlaced:   stageRows.ordersPlaced.length,
+    inProgress:     cntF.inProgress,
+    awaitingStock:  cntF.awaitingStock,
+    awaitingCash:   cntF.awaitingCash,
+    delivered:      cntF.delivered,
+    lost:           cntF.lost
+  });
 
   // Staff Attender Data table — clickable rows
   var stHtml = '';
@@ -1153,6 +1169,80 @@ function kpiClick(type) {
           '<td>' + stBadge(e.status) + '</td><td>' + fmtDate(e.date) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   openModal('m-kpi');
+}
+
+// ── 7-stage 3D funnel (same look as the old app) ─────────────────────
+var _funnelRows = {};
+function drawFunnel(f) {
+  var stages = [
+    {label:'Total Enquiries', key:'totalEnquiries', val:f.totalEnquiries||0, color:'#7c3aed', dark:'#5b21b6'},
+    {label:'Orders Placed',   key:'ordersPlaced',   val:f.ordersPlaced||0,   color:'#2563eb', dark:'#1d4ed8'},
+    {label:'In Progress',     key:'inProgress',     val:f.inProgress||0,     color:'#0891b2', dark:'#0e7490'},
+    {label:'Awaiting Stock',  key:'awaitingStock',  val:f.awaitingStock||0,  color:'#059669', dark:'#047857'},
+    {label:'Awaiting Cash',   key:'awaitingCash',   val:f.awaitingCash||0,   color:'#d97706', dark:'#b45309'},
+    {label:'Delivered',       key:'delivered',      val:f.delivered||0,      color:'#16a34a', dark:'#15803d'},
+    {label:'Lost Customer',   key:'lost',           val:f.lost||0,           color:'#64748b', dark:'#475569'}
+  ];
+  var N = stages.length, SVG_W = 520, FW = 320, ANNO_X = FW + 10;
+  var BH = 52, RIM = 10, GAP = 2, TOP_Y = 18, STEP = BH + GAP;
+  var SVG_H = TOP_Y + N*STEP + RIM + 20;
+  var total = Math.max(1, f.totalEnquiries || 1);
+  function topW(i) { return FW * (1 - 0.7*i/(N-1)); }
+  function leftX(i) { return (FW - topW(i)) / 2; }
+  var defs = '', shapes = '';
+  stages.forEach(function(st, i) {
+    var c = st.color, dk = st.dark, gid = 'fg' + i;
+    defs += '<linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="'+c+'" stop-opacity="0.95"/>' +
+      '<stop offset="100%" stop-color="'+dk+'" stop-opacity="1"/></linearGradient>';
+    var yTop = TOP_Y + i*STEP, yBot = yTop + BH;
+    var tw = topW(i), bw = i < N-1 ? topW(i+1) : tw*0.55;
+    var tx = leftX(i), bx = (FW - bw)/2, midY = yTop + BH/2 + 2;
+    shapes += '<g onclick="showFunnelDetail(\''+st.key+'\',\''+st.label+'\')" style="cursor:pointer">' +
+      '<rect x="'+tx+'" y="'+(yTop-RIM)+'" width="'+tw+'" height="'+(BH+RIM*2)+'" fill="transparent"/>' +
+      '<path d="M'+tx+','+yTop+' L'+(tx+tw)+','+yTop+' L'+(bx+bw)+','+yBot+' L'+bx+','+yBot+' Z" fill="url(#'+gid+')"/>' +
+      '<ellipse cx="'+(FW/2)+'" cy="'+yTop+'" rx="'+(tw/2)+'" ry="'+RIM+'" fill="'+c+'" stroke="'+dk+'" stroke-width="1"/>' +
+      '<ellipse cx="'+(FW/2)+'" cy="'+(yTop-RIM*0.2)+'" rx="'+(tw*0.3)+'" ry="'+(RIM*0.35)+'" fill="rgba(255,255,255,0.18)"/>' +
+      '<ellipse cx="'+(FW/2)+'" cy="'+yBot+'" rx="'+(bw/2)+'" ry="'+(RIM*0.65)+'" fill="'+dk+'" opacity="0.6"/>' +
+      '<text x="'+(FW/2)+'" y="'+(midY-8)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Arial,sans-serif">'+st.label+'</text>' +
+      '<text x="'+(FW/2)+'" y="'+(midY+10)+'" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Arial,sans-serif">'+st.val+'</text>' +
+      '<text x="'+(FW/2)+'" y="'+(midY+24)+'" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.65)" font-family="Arial,sans-serif">tap to view</text>' +
+      '</g>';
+    if (i < N-1) {
+      var nextVal = stages[i+1].val;
+      var dropPct = st.val > 0 ? Math.round((st.val - nextVal)/st.val*100) : 0;
+      var arrowY = yTop + BH*0.5;
+      shapes += '<text x="'+(ANNO_X+2)+'" y="'+(arrowY+4)+'" font-size="11" fill="#94a3b8" font-family="Arial,sans-serif" font-weight="600">' +
+        (dropPct > 0 ? '-'+dropPct+'% drop' : 'retained') + '</text>' +
+        '<text x="'+(ANNO_X+2)+'" y="'+(arrowY+18)+'" font-size="13" fill="#94a3b8" font-family="Arial,sans-serif">&#8595;</text>';
+    }
+  });
+  return '<div style="width:100%;overflow-x:auto;padding:4px 0">' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 '+SVG_W+' '+SVG_H+'" style="max-width:'+SVG_W+'px;display:block;margin:0 auto;overflow:visible">' +
+    '<defs>'+defs+'</defs>'+shapes+'</svg></div>';
+}
+
+function showFunnelDetail(key, label) {
+  var rows = (_funnelRows && _funnelRows[key]) || [];
+  document.getElementById('funnel-detail-title').textContent =
+    label + ' — ' + rows.length + ' enquir' + (rows.length === 1 ? 'y' : 'ies');
+  var tb = document.getElementById('funnel-detail-body');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="padding:14px;color:var(--mu);text-align:center">No records in this stage yet.</td></tr>';
+  } else {
+    tb.innerHTML = rows.map(function(e, i) {
+      var prods = (e.items||[]).map(function(it){ return it.productName ? esc(it.productName) + (it.qty>1 ? ' x'+it.qty : '') : ''; })
+                               .filter(Boolean).join('<br>') || '—';
+      return '<tr><td>' + (i+1) + '</td>' +
+        '<td class="enq-link" onclick="openEditEnq(\'' + esc(e.enq_no) + '\')">' + esc(e.enq_no) + '</td>' +
+        '<td>' + esc(e.customer_name||'—') + '</td><td>' + esc(e.phone_number||'—') + '</td>' +
+        '<td>' + esc(e.place||'—') + '</td><td style="white-space:nowrap">' + fmtDate(e.date) + '</td>' +
+        '<td>' + stBadge(e.status) + '</td><td style="font-size:11px">' + prods + '</td></tr>';
+    }).join('');
+  }
+  var panel = document.getElementById('funnel-detail');
+  panel.style.display = '';
+  panel.scrollIntoView({ behavior:'smooth', block:'nearest' });
 }
 
 function filterByPlatform(platform) {
