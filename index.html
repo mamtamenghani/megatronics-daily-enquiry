@@ -1828,7 +1828,14 @@ function renderQuot() {
       '<tr><td colspan="5" style="border:1px solid #ccc;padding:5px;text-align:right;font-weight:700">TOTAL</td>' +
       '<td id="q-total" style="border:1px solid #ccc;padding:5px;text-align:right;font-weight:700">₹' + fmtAmt(qTotal()) + '</td><td style="border:none"></td></tr></tbody></table></div>' +
     '<div style="margin-top:8px"><button class="btn btn-sm btn-o" onclick="qAddRow()">＋ Add item</button></div>' +
-    '<div style="font-size:11px;margin-top:10px;color:#444">Terms, bank details and signature are added automatically when you print or save as PDF.</div>';
+    // Declaration, bank details and signature: same as the printed copy, visible on screen
+    '<div style="margin-top:12px;font-size:11px"><b>Declaration (T&amp;C Apply)</b><ol style="margin:4px 0;padding-left:18px;line-height:1.7">' +
+    '<li>Quotation estimated value for goods is valid for 15 days only.</li><li>Above prices mentioned are inclusive of all taxes.</li>' +
+    '<li>For any service issue, bill and warranty card must be produced.</li><li>No warranty for products with burnt / damaged parts.</li>' +
+    '<li>Service for repair and replacement by authorised service centre in warranty period only.</li><li>All disputes are subject to Hubli Jurisdiction.</li></ol></div>' +
+    '<div style="font-size:11px;margin-top:8px"><b>BANK DETAILS:</b> (Cheque or Demand Draft to be issued in the name of MEGATRONICS)<br>Bank Name: ' + CO.bank +
+    '<br>Account No: ' + CO.acc + '<br>IFSC Code: ' + CO.ifsc + '<br>Branch: ' + CO.branch + '</div>' +
+    '<div style="text-align:right;margin-top:16px;font-size:12px"><div>FOR MEGATRONICS</div><div style="margin-top:24px">(AUTHORISED SIGNATURE)</div></div>';
   fillTemplateSelect();
 }
 
