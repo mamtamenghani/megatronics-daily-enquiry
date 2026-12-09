@@ -1718,8 +1718,14 @@ async function createOrder(type) {
 
   // Generate order number
   var prefix = type === 'Regular' ? 'REG-' : 'PKG-';
-  var existing = _ordData.filter(function(o){return o.order_type===type;}).length;
-  var ordNo = prefix + String(existing + 1).padStart(4,'0');
+  var nums = await fetchGasNums();
+  var maxOrd = type === 'Regular' ? (nums.reg||0) : (nums.pkg||0);
+  _ordData.forEach(function(o) {
+    if (o.order_type !== type) return;
+    var m = String(o.ord_no||'').match(/(\d+)\s*$/);
+    if (m) { var n = parseInt(m[1]); if (n > maxOrd) maxOrd = n; }
+  });
+  var ordNo = prefix + String(maxOrd + 1).padStart(4,'0');
 
   // Build order items with stock calculation
   var srcItems = (e.items||[]).filter(function(it){ return it.productName; });
@@ -1853,7 +1859,7 @@ async function updatePurchaseStatus(ordNo, productName, sel) {
       o.items.forEach(function(it){ if(it.productName===productName) it.purchaseStatus=newStatus; });
     }
   });
-  syncGAS({ action:'update_order', ordNo:ordNo, purchaseStatus:newStatus });
+  syncGAS({ action:'update_order', ordNo:ordNo, productName:productName, purchaseStatus:newStatus });
   toast('Purchase status updated', 'ok');
 }
 
@@ -1863,7 +1869,8 @@ async function updateDeliveryStatus(ordNo, sel) {
   _ordData.forEach(function(o){ if(o.ord_no===ordNo) o.delivery_status=newStatus; });
   if (newStatus === 'Delivered') {
     await _sb.from('accounts').update({ status:'Delivered' }).eq('ord_no', ordNo);
-    syncGAS({ action:'mark_delivered', ordNo:ordNo });
+    var _accD = _accData.find(function(x){return x.ord_no===ordNo;});
+    syncGAS({ action:'mark_delivered', ordNo:ordNo, totalAmount: _accD ? (parseFloat(_accD.total_billed)||0) : 0 });
     toast('✅ Moved to Accounts as Delivered', 'ok');
     await loadAll();
   } else {
@@ -1873,9 +1880,11 @@ async function updateDeliveryStatus(ordNo, sel) {
 
 async function updateETA(ordNo, productName, val) {
   await _sb.from('orders').update({ stock_eta: val }).eq('ord_no',ordNo).eq('product_name',productName);
+  syncGAS({ action:'update_order_field', ordNo:ordNo, productName:productName, field:'Stock ETA', value:val });
 }
 async function updateStockAtStore(ordNo, productName, val) {
   await _sb.from('orders').update({ stock_at_store: parseFloat(val)||0 }).eq('ord_no',ordNo).eq('product_name',productName);
+  syncGAS({ action:'update_order_field', ordNo:ordNo, productName:productName, field:'Stock At Store', value:String(parseFloat(val)||0) });
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -2211,8 +2220,8 @@ async function recordPayment(ordNo) {
   await _sb.from('accounts').update({ total_received:newRec, balance_due:newBal }).eq('ord_no',ordNo);
 
   syncGAS({ action:'record_payment', ordNo:ordNo, enqNo:a.enq_no,
-    customerName:a.customer_name, date:date, amount:amt,
-    paymentMode:mode, recordedBy:by });
+    customerName:a.customer_name, phoneNumber:a.phone_number, date:date, amount:amt,
+    totalAmount:(parseFloat(a.total_billed)||0), paymentMode:mode, recordedBy:by });
 
   toast('✅ Payment ₹'+fmtAmt(amt)+' recorded', 'ok');
   closeModal('m-acc');
@@ -2446,9 +2455,24 @@ function exportExcel() {
 // ════════════════════════════════════════════════════════════════════
 //  ENQ NUMBER GENERATOR
 // ════════════════════════════════════════════════════════════════════
+// Last numbers used in the Google Sheet (so new numbers never clash with old ones)
+var _gasNums = { enq:0, reg:0, pkg:0 };
+async function fetchGasNums() {
+  try {
+    var ctl = new AbortController();
+    var t = setTimeout(function(){ ctl.abort(); }, 6000);
+    var resp = await fetch(GAS_URL + '?action=getNextNumbers', { signal: ctl.signal });
+    clearTimeout(t);
+    var d = await resp.json();
+    if (d && d.success) _gasNums = { enq:d.enq||0, reg:d.reg||0, pkg:d.pkg||0 };
+  } catch(e) { /* offline or slow: use the last known numbers */ }
+  return _gasNums;
+}
+
 async function generateEnqNo() {
+  var nums = await fetchGasNums();
   var { data } = await _sb.from('daily_enquiries').select('enq_no').order('created_at',{ascending:false}).limit(500);
-  var max = 2166;
+  var max = Math.max(2166, nums.enq || 0);
   (data||[]).forEach(function(r) {
     var m = String(r.enq_no||'').match(/(\d+)\s*$/);
     if (m) { var n=parseInt(m[1]); if(n>max) max=n; }
@@ -2461,6 +2485,7 @@ async function generateEnqNo() {
 // ════════════════════════════════════════════════════════════════════
 function syncGAS(payload) {
   try {
+    payload.secret = WEBHOOK_SECRET;
     fetch(GAS_URL, {
       method:'POST', mode:'no-cors',
       headers:{'Content-Type':'application/json'},
